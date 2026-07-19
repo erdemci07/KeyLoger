@@ -18,12 +18,14 @@ from .memory_engine import MemoryEngine
 from .progress import ProgressEngine
 from .audio import AudioEngine
 from .animation import AnimationEngine
+from .production import ProductionController
 
 __all__ = [
     "StudioConfig",
     "AudioEngine",
     "AnimationEngine",
     "StudioController",
+    "ProductionController",
     "CameraMemory",
     "CharacterMemory",
     "DialogueMemory",

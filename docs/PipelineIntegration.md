@@ -52,3 +52,7 @@ The script builds a two-scene educational episode in a temporary directory and e
 ## Optional Animation Stage
 
 The stabilized pipeline can enable animation after audio generation. The order is Planner → Storyboard → Director → SceneComposer → Prompt → Video → Audio → Animation. When enabled, scene results keep the animated scene path as the video output and include the `SceneAnimationPackage` in scene metadata. The final MergeEngine/ProductionController stage is intentionally not implemented in this sprint.
+
+## ProductionController integration
+
+`ProductionController` wraps the stabilized `StudioPipeline` for full episode lifecycle orchestration. The pipeline continues to own engine contract compatibility, while the controller owns production manifests, stage history, production modes, event callbacks, resume/retry/pause/cancel behavior, and final output validation.

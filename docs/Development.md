@@ -31,3 +31,7 @@ Ruff, Black, and mypy should remain incremental; avoid enabling strict settings 
 - Return structured warnings and errors.
 - Serialize paths as strings.
 - Add mocked tests before wiring real providers.
+
+## Production controller development
+
+Use `ProductionOptions(mode=ProductionMode.DRY_RUN)` for validation-only development and `ProductionMode.MOCK` for no-GPU smoke tests. Run `scripts/smoke_test_production.py` before UI integration work. Do not add UI imports to `studio.production` and do not make engines depend on `ProductionController`.

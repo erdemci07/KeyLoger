@@ -109,3 +109,7 @@ Pipeline order:
 Planner → Storyboard → Director → SceneComposer → Prompt → Video → Audio → Animation → Merge
 
 The Merge stage writes `episode.mp4`, `episode.wav`, `episode.srt`, `episode.vtt`, `thumbnail.png`, `metadata.json`, `chapters.json`, and `manifest.json`. Export profiles are defined in `studio/export/exporter.py` for YouTube, YouTube Shorts, TikTok, Instagram Reels, and Archive delivery.
+
+## ProductionController orchestration
+
+The production package adds a UI-neutral `ProductionController` above the existing `StudioPipeline`. Engines remain independent of the controller; the controller coordinates lifecycle state, manifests, progress, retry/resume/pause/cancel, final validation, and health checks without importing Gradio or replacing working engines.
