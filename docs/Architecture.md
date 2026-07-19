@@ -53,3 +53,18 @@ Lifecycle:
 5. **Serialization** exports and imports `ScenePackage` JSON without invoking WorkflowEngine or rendering video.
 
 The composer integrates with Planner, StoryboardEngine, DirectorEngine, CharacterEngine, PromptEngine, and VideoEngine by accepting their outputs or references as constructor dependencies. It intentionally does not call WorkflowEngine and does not render video; VideoEngine or RenderScheduler can consume the resulting package later.
+
+## Audio Pipeline
+
+MinikFistik Studio includes a provider-independent `studio.audio` package for producing all scene and episode audio without coupling to video rendering or workflow orchestration. The pipeline consumes `ScenePackage` instances produced by `SceneComposer`, including existing dialogue instructions, audio instructions, speaker order, emotion metadata, timing, ambience/music layer names, and estimated scene duration.
+
+Core responsibilities:
+
+- synthesize or reuse cached dialogue and narration clips;
+- maintain stable speaker-to-voice assignments;
+- build deterministic audio timelines with dialogue, pauses, ambience, music, and scene regions;
+- normalize clips with Python-only WAV utilities when optional tools are not installed;
+- mix dialogue-priority scene WAVs and complete episode WAVs;
+- export atomic timeline and manifest JSON files under `runtime/audio/<episode_id>/`.
+
+The public entry point is `AudioEngine`. It registers providers behind the `AudioProvider` interface, ships with an offline `MockAudioProvider`, and keeps Kokoro, XTTS, and Piper integrations lazily imported so `import studio.audio` remains dependency-light.

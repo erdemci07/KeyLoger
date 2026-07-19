@@ -24,6 +24,19 @@ class StudioConfig:
     log_level: str = "INFO"
     ffmpeg_path: str = "ffmpeg"
     max_concurrent_jobs: int = 1
+    audio_default_provider: str = "mock"
+    audio_sample_rate: int = 22050
+    audio_channels: int = 1
+    audio_output_format: str = "wav"
+    audio_cache_directory: Path = field(default_factory=lambda: Path("runtime/audio_cache"))
+    audio_output_directory: Path = field(default_factory=lambda: Path("runtime/audio"))
+    audio_normalization: bool = True
+    audio_music_gain: float = 0.35
+    audio_ambience_gain: float = 0.25
+    audio_dialogue_gain: float = 1.0
+    audio_ducking_amount: float = 0.5
+    audio_provider_retry_count: int = 1
+    audio_provider_options: dict[str, dict[str, str]] = field(default_factory=dict)
 
     @classmethod
     def from_env(cls, environ: Mapping[str, str] | None = None) -> "StudioConfig":
@@ -43,6 +56,18 @@ class StudioConfig:
             log_level=env.get("STUDIO_LOG_LEVEL", cls.log_level),
             ffmpeg_path=env.get("FFMPEG_PATH", cls.ffmpeg_path),
             max_concurrent_jobs=int(env.get("STUDIO_MAX_CONCURRENT_JOBS", "1")),
+            audio_default_provider=env.get("STUDIO_AUDIO_DEFAULT_PROVIDER", cls.audio_default_provider),
+            audio_sample_rate=int(env.get("STUDIO_AUDIO_SAMPLE_RATE", "22050")),
+            audio_channels=int(env.get("STUDIO_AUDIO_CHANNELS", "1")),
+            audio_output_format=env.get("STUDIO_AUDIO_OUTPUT_FORMAT", cls.audio_output_format),
+            audio_cache_directory=Path(env.get("STUDIO_AUDIO_CACHE_DIR", project_root / "runtime" / "audio_cache")),
+            audio_output_directory=Path(env.get("STUDIO_AUDIO_OUTPUT_DIR", project_root / "runtime" / "audio")),
+            audio_normalization=env.get("STUDIO_AUDIO_NORMALIZATION", "1") not in {"0", "false", "False"},
+            audio_music_gain=float(env.get("STUDIO_AUDIO_MUSIC_GAIN", "0.35")),
+            audio_ambience_gain=float(env.get("STUDIO_AUDIO_AMBIENCE_GAIN", "0.25")),
+            audio_dialogue_gain=float(env.get("STUDIO_AUDIO_DIALOGUE_GAIN", "1.0")),
+            audio_ducking_amount=float(env.get("STUDIO_AUDIO_DUCKING_AMOUNT", "0.5")),
+            audio_provider_retry_count=int(env.get("STUDIO_AUDIO_PROVIDER_RETRY_COUNT", "1")),
         )
 
     def ensure_directories(self) -> None:
@@ -50,3 +75,5 @@ class StudioConfig:
 
         self.output_dir.mkdir(parents=True, exist_ok=True)
         self.asset_dir.mkdir(parents=True, exist_ok=True)
+        self.audio_cache_directory.mkdir(parents=True, exist_ok=True)
+        self.audio_output_directory.mkdir(parents=True, exist_ok=True)
