@@ -16,6 +16,7 @@ from .memory import (
     VocabularyMemory,
 )
 from .memory_engine import MemoryEngine
+from .progress import ProgressEngine
 
 __all__ = [
     "StudioConfig",
@@ -29,6 +30,7 @@ __all__ = [
     "LearningMemory",
     "MemoryEngine",
     "MemoryStore",
+    "ProgressEngine",
     "SceneMemory",
     "StatisticsMemory",
     "VocabularyMemory",
