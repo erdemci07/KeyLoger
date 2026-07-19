@@ -37,6 +37,14 @@ class StudioConfig:
     audio_ducking_amount: float = 0.5
     audio_provider_retry_count: int = 1
     audio_provider_options: dict[str, dict[str, str]] = field(default_factory=dict)
+    pipeline_runtime_directory: Path = field(default_factory=lambda: Path("runtime/pipeline"))
+    pipeline_manifest_directory: Path = field(default_factory=lambda: Path("runtime/pipeline"))
+    pipeline_dry_run: bool = True
+    pipeline_mock_mode: bool = True
+    pipeline_continue_on_optional_failure: bool = True
+    pipeline_max_scene_retries: int = 1
+    pipeline_validate_outputs: bool = False
+    pipeline_strict_contracts: bool = True
 
     @classmethod
     def from_env(cls, environ: Mapping[str, str] | None = None) -> "StudioConfig":
@@ -68,6 +76,14 @@ class StudioConfig:
             audio_dialogue_gain=float(env.get("STUDIO_AUDIO_DIALOGUE_GAIN", "1.0")),
             audio_ducking_amount=float(env.get("STUDIO_AUDIO_DUCKING_AMOUNT", "0.5")),
             audio_provider_retry_count=int(env.get("STUDIO_AUDIO_PROVIDER_RETRY_COUNT", "1")),
+            pipeline_runtime_directory=Path(env.get("STUDIO_PIPELINE_RUNTIME_DIR", project_root / "runtime" / "pipeline")),
+            pipeline_manifest_directory=Path(env.get("STUDIO_PIPELINE_MANIFEST_DIR", project_root / "runtime" / "pipeline")),
+            pipeline_dry_run=env.get("STUDIO_PIPELINE_DRY_RUN", "1") not in {"0", "false", "False"},
+            pipeline_mock_mode=env.get("STUDIO_PIPELINE_MOCK_MODE", "1") not in {"0", "false", "False"},
+            pipeline_continue_on_optional_failure=env.get("STUDIO_PIPELINE_CONTINUE_ON_OPTIONAL_FAILURE", "1") not in {"0", "false", "False"},
+            pipeline_max_scene_retries=int(env.get("STUDIO_PIPELINE_MAX_SCENE_RETRIES", "1")),
+            pipeline_validate_outputs=env.get("STUDIO_PIPELINE_VALIDATE_OUTPUTS", "0") in {"1", "true", "True"},
+            pipeline_strict_contracts=env.get("STUDIO_PIPELINE_STRICT_CONTRACTS", "1") not in {"0", "false", "False"},
         )
 
     def ensure_directories(self) -> None:
@@ -77,3 +93,5 @@ class StudioConfig:
         self.asset_dir.mkdir(parents=True, exist_ok=True)
         self.audio_cache_directory.mkdir(parents=True, exist_ok=True)
         self.audio_output_directory.mkdir(parents=True, exist_ok=True)
+        self.pipeline_runtime_directory.mkdir(parents=True, exist_ok=True)
+        self.pipeline_manifest_directory.mkdir(parents=True, exist_ok=True)
