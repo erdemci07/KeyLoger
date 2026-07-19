@@ -11,7 +11,6 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-
 _EPISODE_PATTERN = re.compile(r"^Episode_(\d{4})$")
 _SCENE_PATTERN_TEMPLATE = r"^scene(?P<number>\d{{2,}})\.{extension}$"
 
@@ -71,7 +70,9 @@ class AssetManager:
         """Return the active episode directory."""
 
         if self._episode_dir is None:
-            raise RuntimeError("create_episode() must be called before resolving asset paths")
+            raise RuntimeError(
+                "create_episode() must be called before resolving asset paths"
+            )
         return self._episode_dir
 
     @property
@@ -85,7 +86,9 @@ class AssetManager:
         """Return the metadata generated for the active episode."""
 
         if self._metadata is None:
-            raise RuntimeError("create_episode() must be called before reading metadata")
+            raise RuntimeError(
+                "create_episode() must be called before reading metadata"
+            )
         return self._metadata
 
     def create_episode(self) -> Path:
@@ -145,7 +148,9 @@ class AssetManager:
 
         scenes_dir = self.episode_dir / "scenes"
         safe_extension = self._normalize_extension(extension)
-        pattern = re.compile(_SCENE_PATTERN_TEMPLATE.format(extension=re.escape(safe_extension)))
+        pattern = re.compile(
+            _SCENE_PATTERN_TEMPLATE.format(extension=re.escape(safe_extension))
+        )
         completed = [
             int(match.group("number"))
             for path in scenes_dir.iterdir()
@@ -196,4 +201,6 @@ class AssetManager:
 
     @staticmethod
     def _write_json(path: Path, payload: dict[str, Any]) -> None:
-        path.write_text(json.dumps(payload, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+        path.write_text(
+            json.dumps(payload, indent=2, sort_keys=True) + "\n", encoding="utf-8"
+        )

@@ -10,7 +10,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 import re
 import threading
-from typing import Any, Iterable, Mapping, Sequence
+from typing import Any, Mapping, Sequence
 
 
 @dataclass(frozen=True)
@@ -83,7 +83,9 @@ class PromptEngine:
     _INVALID = re.compile(r"[^\w\s,.;:!?'\-()\[\]/&%+\n]", re.UNICODE)
     _SPACE = re.compile(r"\s+")
 
-    def __init__(self, fragments_root: str | Path | None = None, character_engine: Any = None) -> None:
+    def __init__(
+        self, fragments_root: str | Path | None = None, character_engine: Any = None
+    ) -> None:
         self.fragments_root = Path(fragments_root or Path.cwd() / "assets" / "prompts")
         self.character_engine = character_engine
         self._lock = threading.RLock()
@@ -102,8 +104,16 @@ class PromptEngine:
             full_positive = self.combine(positive)
             full_negative = self.combine(negative)
             package = PromptPackage(
-                positive, negative, camera, motion, style, lighting, environment,
-                consistency, full_positive, full_negative,
+                positive,
+                negative,
+                camera,
+                motion,
+                style,
+                lighting,
+                environment,
+                consistency,
+                full_positive,
+                full_negative,
             )
             self.validate(package)
             return package
@@ -127,28 +137,42 @@ class PromptEngine:
 
     def build_character_prompt(self, context: PromptContext) -> str:
         if self.character_engine and hasattr(self.character_engine, "build_prompt"):
-            return self._clean(str(self.character_engine.build_prompt(context.characters)))
+            return self._clean(
+                str(self.character_engine.build_prompt(context.characters))
+            )
         prompts: list[str] = []
         for character in context.characters:
             if hasattr(character, "prompt"):
                 prompts.append(str(character.prompt))
             elif isinstance(character, Mapping):
-                prompts.append(str(character.get("prompt") or character.get("name") or ""))
+                prompts.append(
+                    str(character.get("prompt") or character.get("name") or "")
+                )
             else:
                 prompts.append(str(character))
         return self.combine(*prompts)
 
     def build_environment_prompt(self, context: PromptContext) -> str:
         env = self._environment(context.environment)
-        return self.combine(self._fragment("environment", env.name, required=False), env.description, context.scene_description)
+        return self.combine(
+            self._fragment("environment", env.name, required=False),
+            env.description,
+            context.scene_description,
+        )
 
     def build_camera_prompt(self, context: PromptContext) -> str:
         camera = self._camera(context.camera)
-        return self.combine(self._fragment("camera", camera.shot), self._fragment("camera", camera.movement))
+        return self.combine(
+            self._fragment("camera", camera.shot),
+            self._fragment("camera", camera.movement),
+        )
 
     def build_motion_prompt(self, context: PromptContext) -> str:
         animation = self._animation(context.animation)
-        return self.combine(*(self._fragment("motion", action) for action in animation.actions), animation.description)
+        return self.combine(
+            *(self._fragment("motion", action) for action in animation.actions),
+            animation.description,
+        )
 
     def build_style_prompt(self, context: PromptContext) -> str:
         return self._fragment("styles", context.style)
@@ -170,7 +194,9 @@ class PromptEngine:
         return ", ".join(cleaned)
 
     def validate(self, prompt: PromptPackage | str) -> None:
-        values = prompt.__dict__.values() if isinstance(prompt, PromptPackage) else (prompt,)
+        values = (
+            prompt.__dict__.values() if isinstance(prompt, PromptPackage) else (prompt,)
+        )
         for value in values:
             if not value or not str(value).strip():
                 raise ValueError("Prompt sections must not be empty")
@@ -197,8 +223,14 @@ class PromptEngine:
         return text
 
     def _render_fragment(self, category: str, name: str, context: PromptContext) -> str:
-        goal = context.educational_goal.name if isinstance(context.educational_goal, EducationalGoal) else context.educational_goal
-        return self._fragment(category, name).format(**{**context.__dict__, "educational_goal": goal})
+        goal = (
+            context.educational_goal.name
+            if isinstance(context.educational_goal, EducationalGoal)
+            else context.educational_goal
+        )
+        return self._fragment(category, name).format(
+            **{**context.__dict__, "educational_goal": goal}
+        )
 
     def _clean(self, text: str) -> str:
         text = text.replace("\r", " ").replace("\n", ", ")
@@ -210,22 +242,44 @@ class PromptEngine:
     def _key(name: str) -> str:
         return str(name).strip().lower().replace(" ", "_").replace("-", "_")
 
-    def _camera(self, value: str | CameraSettings | Mapping[str, Any]) -> CameraSettings:
-        if isinstance(value, CameraSettings): return value
-        if isinstance(value, Mapping): return CameraSettings(value.get("shot", "medium shot"), value.get("movement", "static"))
+    def _camera(
+        self, value: str | CameraSettings | Mapping[str, Any]
+    ) -> CameraSettings:
+        if isinstance(value, CameraSettings):
+            return value
+        if isinstance(value, Mapping):
+            return CameraSettings(
+                value.get("shot", "medium shot"), value.get("movement", "static")
+            )
         return CameraSettings(str(value), "static")
 
-    def _animation(self, value: str | AnimationSettings | Mapping[str, Any]) -> AnimationSettings:
-        if isinstance(value, AnimationSettings): return value
-        if isinstance(value, Mapping): return AnimationSettings(tuple(value.get("actions", ("talking",))), value.get("description", ""))
+    def _animation(
+        self, value: str | AnimationSettings | Mapping[str, Any]
+    ) -> AnimationSettings:
+        if isinstance(value, AnimationSettings):
+            return value
+        if isinstance(value, Mapping):
+            return AnimationSettings(
+                tuple(value.get("actions", ("talking",))), value.get("description", "")
+            )
         return AnimationSettings((str(value),), "")
 
-    def _lighting(self, value: str | LightingSettings | Mapping[str, Any]) -> LightingSettings:
-        if isinstance(value, LightingSettings): return value
-        if isinstance(value, Mapping): return LightingSettings(value.get("mood", "soft light"))
+    def _lighting(
+        self, value: str | LightingSettings | Mapping[str, Any]
+    ) -> LightingSettings:
+        if isinstance(value, LightingSettings):
+            return value
+        if isinstance(value, Mapping):
+            return LightingSettings(value.get("mood", "soft light"))
         return LightingSettings(str(value))
 
-    def _environment(self, value: str | EnvironmentSettings | Mapping[str, Any]) -> EnvironmentSettings:
-        if isinstance(value, EnvironmentSettings): return value
-        if isinstance(value, Mapping): return EnvironmentSettings(value.get("name", "classroom"), value.get("description", ""))
+    def _environment(
+        self, value: str | EnvironmentSettings | Mapping[str, Any]
+    ) -> EnvironmentSettings:
+        if isinstance(value, EnvironmentSettings):
+            return value
+        if isinstance(value, Mapping):
+            return EnvironmentSettings(
+                value.get("name", "classroom"), value.get("description", "")
+            )
         return EnvironmentSettings(str(value), "")

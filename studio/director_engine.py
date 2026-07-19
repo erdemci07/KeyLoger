@@ -11,7 +11,6 @@ from dataclasses import asdict, dataclass, field
 import json
 from typing import Any, Mapping, Sequence
 
-
 DIRECTING_STYLES: dict[str, dict[str, Any]] = {
     "educational": {
         "base_duration": 7.0,
@@ -132,52 +131,83 @@ class DirectorPlan:
 class DirectorEngine:
     """Transforms storyboard data into a deterministic production plan."""
 
-    def __init__(self, style: str = "educational", style_overrides: Mapping[str, Any] | None = None) -> None:
+    def __init__(
+        self,
+        style: str = "educational",
+        style_overrides: Mapping[str, Any] | None = None,
+    ) -> None:
         self.style = self._normalise_style(style)
         self.config = {**DIRECTING_STYLES[self.style], **dict(style_overrides or {})}
 
-    def direct_storyboard(self, storyboard: Mapping[str, Any] | Sequence[Mapping[str, Any]]) -> DirectorPlan:
+    def direct_storyboard(
+        self, storyboard: Mapping[str, Any] | Sequence[Mapping[str, Any]]
+    ) -> DirectorPlan:
         scenes = self._extract_scenes(storyboard)
-        directed = [self.direct_scene(scene, index, len(scenes)) for index, scene in enumerate(scenes)]
+        directed = [
+            self.direct_scene(scene, index, len(scenes))
+            for index, scene in enumerate(scenes)
+        ]
         plan = DirectorPlan(
             style=self.style,
-            total_duration_seconds=round(sum(scene.timing.duration_seconds for scene in directed), 2),
+            total_duration_seconds=round(
+                sum(scene.timing.duration_seconds for scene in directed), 2
+            ),
             scenes=directed,
             notes=[f"Directed with {self.style} rhythm: {self.config['rhythm']}"],
         )
         self.validate(plan)
         return plan
 
-    def direct_scene(self, scene: Mapping[str, Any], index: int = 0, total_scenes: int = 1) -> SceneDirection:
+    def direct_scene(
+        self, scene: Mapping[str, Any], index: int = 0, total_scenes: int = 1
+    ) -> SceneDirection:
         characters = self._characters(scene)
         camera_cycle = self.config["camera_cycle"]
         movement_cycle = self.config["movement_cycle"]
         transition_cycle = self.config["transition_cycle"]
         emotion_curve = self.config["emotion_curve"]
         duration = self._duration(scene, index, total_scenes)
-        key_actions = self._list_field(scene, "actions") or self._list_field(scene, "beats") or ["hold clear learning pose"]
+        key_actions = (
+            self._list_field(scene, "actions")
+            or self._list_field(scene, "beats")
+            or ["hold clear learning pose"]
+        )
 
         anti_monotony = []
         if index:
-            anti_monotony.append("Vary framing, motion, or transition from the previous scene.")
+            anti_monotony.append(
+                "Vary framing, motion, or transition from the previous scene."
+            )
         if len(characters) > 1:
             anti_monotony.append("Alternate speaker focus with reaction cutaways.")
 
         return SceneDirection(
             scene_id=str(scene.get("id") or scene.get("scene_id") or index + 1),
-            title=str(scene.get("title") or scene.get("summary") or f"Scene {index + 1}"),
+            title=str(
+                scene.get("title") or scene.get("summary") or f"Scene {index + 1}"
+            ),
             speaking_order=self._speaking_order(scene, characters),
             camera=CameraPlan(
                 framing=camera_cycle[index % len(camera_cycle)],
                 movement=movement_cycle[index % len(movement_cycle)],
                 angle="eye_level" if index % 3 else "slightly_low",
-                focus_subject=characters[index % len(characters)] if characters else "main subject",
+                focus_subject=(
+                    characters[index % len(characters)]
+                    if characters
+                    else "main subject"
+                ),
             ),
             emotion=EmotionPlan(
                 starting_emotion=emotion_curve[index % len(emotion_curve)],
                 ending_emotion=emotion_curve[(index + 1) % len(emotion_curve)],
-                beat="question" if index == 0 else "reinforcement" if index == total_scenes - 1 else "discovery",
-                intensity=round(min(1.0, 0.45 + (index + 1) / max(total_scenes, 1) * 0.35), 2),
+                beat=(
+                    "question"
+                    if index == 0
+                    else "reinforcement" if index == total_scenes - 1 else "discovery"
+                ),
+                intensity=round(
+                    min(1.0, 0.45 + (index + 1) / max(total_scenes, 1) * 0.35), 2
+                ),
             ),
             animation=AnimationPlan(
                 intensity=self.config["animation_intensity"],
@@ -190,9 +220,21 @@ class DirectorEngine:
                 emphasis_moments=[round(duration * 0.35, 2), round(duration * 0.72, 2)],
             ),
             transition=TransitionPlan(
-                transition_in="fade_in" if index == 0 else transition_cycle[(index - 1) % len(transition_cycle)],
-                transition_out="fade_out" if index == total_scenes - 1 else transition_cycle[index % len(transition_cycle)],
-                purpose="reset attention" if index and index % 2 == 0 else "maintain continuity",
+                transition_in=(
+                    "fade_in"
+                    if index == 0
+                    else transition_cycle[(index - 1) % len(transition_cycle)]
+                ),
+                transition_out=(
+                    "fade_out"
+                    if index == total_scenes - 1
+                    else transition_cycle[index % len(transition_cycle)]
+                ),
+                purpose=(
+                    "reset attention"
+                    if index and index % 2 == 0
+                    else "maintain continuity"
+                ),
             ),
             educational_rhythm=self._educational_rhythm(scene, index, total_scenes),
             anti_monotony_notes=anti_monotony,
@@ -205,9 +247,14 @@ class DirectorEngine:
             if scene.timing.duration_seconds <= 0:
                 raise ValueError(f"Scene {scene.scene_id} must have positive duration.")
             if not scene.speaking_order:
-                raise ValueError(f"Scene {scene.scene_id} must define a speaking order.")
+                raise ValueError(
+                    f"Scene {scene.scene_id} must define a speaking order."
+                )
         for previous, current in zip(plan.scenes, plan.scenes[1:]):
-            if previous.camera.framing == current.camera.framing and previous.camera.movement == current.camera.movement:
+            if (
+                previous.camera.framing == current.camera.framing
+                and previous.camera.movement == current.camera.movement
+            ):
                 raise ValueError("Adjacent scenes are too visually monotonous.")
         return True
 
@@ -220,11 +267,15 @@ class DirectorEngine:
         key = style.strip().lower().replace("_", " ").replace("-", " ")
         if key not in DIRECTING_STYLES:
             supported = ", ".join(sorted(DIRECTING_STYLES))
-            raise ValueError(f"Unsupported directing style '{style}'. Supported styles: {supported}")
+            raise ValueError(
+                f"Unsupported directing style '{style}'. Supported styles: {supported}"
+            )
         return key
 
     @staticmethod
-    def _extract_scenes(storyboard: Mapping[str, Any] | Sequence[Mapping[str, Any]]) -> list[Mapping[str, Any]]:
+    def _extract_scenes(
+        storyboard: Mapping[str, Any] | Sequence[Mapping[str, Any]],
+    ) -> list[Mapping[str, Any]]:
         if isinstance(storyboard, Mapping):
             scenes = storyboard.get("scenes") or storyboard.get("storyboard") or []
         else:
@@ -241,23 +292,38 @@ class DirectorEngine:
         return [str(item) for item in value] if isinstance(value, Sequence) else []
 
     def _characters(self, scene: Mapping[str, Any]) -> list[str]:
-        return self._list_field(scene, "characters") or self._list_field(scene, "speakers") or ["Narrator"]
+        return (
+            self._list_field(scene, "characters")
+            or self._list_field(scene, "speakers")
+            or ["Narrator"]
+        )
 
-    def _speaking_order(self, scene: Mapping[str, Any], characters: list[str]) -> list[str]:
+    def _speaking_order(
+        self, scene: Mapping[str, Any], characters: list[str]
+    ) -> list[str]:
         explicit = self._list_field(scene, "speaking_order")
         if explicit:
             return explicit
         dialogue = scene.get("dialogue", [])
         if isinstance(dialogue, Sequence) and not isinstance(dialogue, str):
-            speakers = [str(line.get("speaker")) for line in dialogue if isinstance(line, Mapping) and line.get("speaker")]
+            speakers = [
+                str(line.get("speaker"))
+                for line in dialogue
+                if isinstance(line, Mapping) and line.get("speaker")
+            ]
             if speakers:
                 return speakers
         return characters
 
-    def _duration(self, scene: Mapping[str, Any], index: int, total_scenes: int) -> float:
+    def _duration(
+        self, scene: Mapping[str, Any], index: int, total_scenes: int
+    ) -> float:
         if scene.get("duration_seconds") is not None:
             return round(float(scene["duration_seconds"]), 2)
-        text = " ".join(str(scene.get(key, "")) for key in ("summary", "description", "learning_goal"))
+        text = " ".join(
+            str(scene.get(key, ""))
+            for key in ("summary", "description", "learning_goal")
+        )
         word_bonus = min(4.0, len(text.split()) * 0.12)
         arc_bonus = 0.8 if index == 0 or index == total_scenes - 1 else 0.0
         return round(float(self.config["base_duration"]) + word_bonus + arc_bonus, 2)
@@ -271,7 +337,9 @@ class DirectorEngine:
         return "build with varied beats"
 
     @staticmethod
-    def _educational_rhythm(scene: Mapping[str, Any], index: int, total_scenes: int) -> str:
+    def _educational_rhythm(
+        scene: Mapping[str, Any], index: int, total_scenes: int
+    ) -> str:
         if scene.get("learning_goal"):
             return f"teach: {scene['learning_goal']}"
         if index == 0:

@@ -51,7 +51,9 @@ def test_cache_invalidates_when_file_changes(tmp_path):
 def test_statistics_and_repetition(tmp_path):
     engine = MemoryEngine(tmp_path / "memory", tmp_path / "backup")
     engine.save_episode(episode("ep1"))
-    engine.save_episode(episode("ep2", topic="primary colors", dialogue="Hello red triangle"))
+    engine.save_episode(
+        episode("ep2", topic="primary colors", dialogue="Hello red triangle")
+    )
     stats = engine.statistics()
     assert stats["episode_count"] == 2
     assert stats["most_used_environment"] == "classroom"
@@ -74,7 +76,12 @@ def test_backup_and_restore(tmp_path):
 def test_thread_safety(tmp_path):
     engine = MemoryEngine(tmp_path / "memory", tmp_path / "backup")
     with ThreadPoolExecutor(max_workers=4) as pool:
-        list(pool.map(lambda i: engine.save_episode(episode(f"ep{i}", topic=f"topic {i}")), range(1, 5)))
+        list(
+            pool.map(
+                lambda i: engine.save_episode(episode(f"ep{i}", topic=f"topic {i}")),
+                range(1, 5),
+            )
+        )
     assert engine.statistics()["episode_count"] == 4
 
 

@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Run a no-network, no-GPU smoke test of the integration pipeline."""
+
 # ruff: noqa: E402
 
 from __future__ import annotations

@@ -19,7 +19,11 @@ class KnowledgeGraph:
 
     @staticmethod
     def tokens(text: str) -> List[str]:
-        return [token for token in _TOKEN_RE.findall(text.lower()) if token not in _STOPWORDS]
+        return [
+            token
+            for token in _TOKEN_RE.findall(text.lower())
+            if token not in _STOPWORDS
+        ]
 
     @staticmethod
     def similarity(left: str, right: str) -> float:
@@ -30,11 +34,24 @@ class KnowledgeGraph:
         return len(left_tokens & right_tokens) / len(left_tokens | right_tokens)
 
     @staticmethod
-    def similar_topics(topic: str, candidates: Iterable[str], threshold: float = 0.2) -> List[Tuple[str, float]]:
-        scored = [(candidate, KnowledgeGraph.similarity(topic, candidate)) for candidate in candidates]
-        return sorted((item for item in scored if item[1] >= threshold), key=lambda item: item[1], reverse=True)
+    def similar_topics(
+        topic: str, candidates: Iterable[str], threshold: float = 0.2
+    ) -> List[Tuple[str, float]]:
+        scored = [
+            (candidate, KnowledgeGraph.similarity(topic, candidate))
+            for candidate in candidates
+        ]
+        return sorted(
+            (item for item in scored if item[1] >= threshold),
+            key=lambda item: item[1],
+            reverse=True,
+        )
 
     @staticmethod
     def repeated(items: Sequence[str]) -> List[str]:
-        counts = Counter(KnowledgeGraph.normalize(item) for item in items if KnowledgeGraph.normalize(item))
+        counts = Counter(
+            KnowledgeGraph.normalize(item)
+            for item in items
+            if KnowledgeGraph.normalize(item)
+        )
         return [item for item, count in counts.items() if count > 1]

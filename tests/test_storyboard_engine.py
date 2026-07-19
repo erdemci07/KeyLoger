@@ -1,14 +1,12 @@
 from concurrent.futures import ThreadPoolExecutor
-from pathlib import Path
-import sys
 import time
 
-ROOT = Path(__file__).resolve().parents[1]
-if str(ROOT) not in sys.path:
-    sys.path.insert(0, str(ROOT))
-
 from studio.storyboard_engine import (
-    SceneCamera, SceneDialogue, SceneEmotion, SceneLearningGoal, SceneTiming,
+    SceneCamera,
+    SceneDialogue,
+    SceneEmotion,
+    SceneLearningGoal,
+    SceneTiming,
     StoryboardEngine,
 )
 
@@ -40,7 +38,9 @@ def test_creation_under_performance_budget_for_20_scenes():
     engine = StoryboardEngine(character_engine=Characters())
     scenes = [make_scene(engine, i, f"Scene {i}") for i in range(1, 21)]
     start = time.perf_counter()
-    storyboard = engine.create_storyboard("ep1", "Colors", "primary colors", "4-6", scenes=scenes)
+    storyboard = engine.create_storyboard(
+        "ep1", "Colors", "primary colors", "4-6", scenes=scenes
+    )
     elapsed_ms = (time.perf_counter() - start) * 1000
     assert storyboard.scene_count == 20
     assert storyboard.version == "1.0"
@@ -49,7 +49,9 @@ def test_creation_under_performance_budget_for_20_scenes():
 
 def test_validation_accepts_valid_storyboard_and_rejects_invalid_character():
     engine = StoryboardEngine(character_engine=Characters())
-    storyboard = engine.create_storyboard("ep1", "Colors", "red", "4-6", scenes=[make_scene(engine)])
+    storyboard = engine.create_storyboard(
+        "ep1", "Colors", "red", "4-6", scenes=[make_scene(engine)]
+    )
     assert engine.validate_storyboard(storyboard) == []
     storyboard.scenes[0].characters = ["Unknown"]
     assert "character does not exist" in engine.validate_storyboard(storyboard)[0]
@@ -70,7 +72,9 @@ def test_validation_rejects_empty_dialogue_missing_title_and_bad_timing():
 
 def test_export_and_import_round_trip(tmp_path):
     engine = StoryboardEngine(character_engine=Characters())
-    storyboard = engine.create_storyboard("ep1", "Colors", "red", "4-6", scenes=[make_scene(engine)])
+    storyboard = engine.create_storyboard(
+        "ep1", "Colors", "red", "4-6", scenes=[make_scene(engine)]
+    )
     path = engine.export_json(storyboard, tmp_path / "storyboard.json")
     imported = engine.import_json(path)
     assert imported.episode_id == storyboard.episode_id
@@ -96,7 +100,11 @@ def test_scene_ordering_and_insertion_renumbers_scenes():
 def test_duration_estimation():
     engine = StoryboardEngine()
     storyboard = engine.create_storyboard(
-        "ep1", "Colors", "red", "4-6", scenes=[make_scene(engine, seconds=5), make_scene(engine, seconds=7)]
+        "ep1",
+        "Colors",
+        "red",
+        "4-6",
+        scenes=[make_scene(engine, seconds=5), make_scene(engine, seconds=7)],
     )
     assert engine.estimate_duration(storyboard) == 12
     assert storyboard.estimated_duration == 12

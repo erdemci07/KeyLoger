@@ -2,7 +2,12 @@ from pathlib import Path
 
 import pytest
 
-from studio.video_engine import RenderJob, TransientRenderError, VideoEngine, VideoValidationConfig
+from studio.video_engine import (
+    RenderJob,
+    TransientRenderError,
+    VideoEngine,
+    VideoValidationConfig,
+)
 
 
 class Workflow:
@@ -31,7 +36,12 @@ class Queue:
 
     def status(self, submission):
         output = self.outputs[submission]
-        return {"status": "completed", "output_path": str(output), "vram_usage_mb": 1234, "fps": 8}
+        return {
+            "status": "completed",
+            "output_path": str(output),
+            "vram_usage_mb": 1234,
+            "fps": 8,
+        }
 
 
 class Progress:
@@ -65,11 +75,23 @@ def make_file(path, data=b"video"):
 def test_render_scene_prepares_four_step_workflow_and_saves_output(tmp_path):
     image = make_file(tmp_path / "source.png", b"png")
     output = make_file(tmp_path / "render.mp4")
-    job = RenderJob(image_path=image, prompt="happy cat", negative_prompt="blur", output_dir=tmp_path / "assets")
+    job = RenderJob(
+        image_path=image,
+        prompt="happy cat",
+        negative_prompt="blur",
+        output_dir=tmp_path / "assets",
+    )
     assets = Assets({output: {"duration": 2.0, "width": 512, "height": 512, "fps": 8}})
     queue = Queue([output])
     progress = Progress()
-    engine = VideoEngine(Workflow(), queue, progress, assets, poll_interval=0, validation=VideoValidationConfig())
+    engine = VideoEngine(
+        Workflow(),
+        queue,
+        progress,
+        assets,
+        poll_interval=0,
+        validation=VideoValidationConfig(),
+    )
 
     result = engine.render_scene(job)
 
@@ -89,7 +111,9 @@ def test_missing_output_retries_automatically(tmp_path):
     image = make_file(tmp_path / "source.png", b"png")
     missing = tmp_path / "missing.mp4"
     output = make_file(tmp_path / "render.mp4")
-    job = RenderJob(image_path=image, prompt="retry", output_dir=tmp_path / "assets", max_retries=1)
+    job = RenderJob(
+        image_path=image, prompt="retry", output_dir=tmp_path / "assets", max_retries=1
+    )
     assets = Assets({output: {"duration": 2.0, "width": 512, "height": 512, "fps": 12}})
     queue = Queue([missing, output])
     progress = Progress()
@@ -103,9 +127,13 @@ def test_missing_output_retries_automatically(tmp_path):
 def test_validation_rejects_short_low_resolution_or_empty_video(tmp_path):
     image = make_file(tmp_path / "source.png", b"png")
     output = make_file(tmp_path / "bad.mp4")
-    job = RenderJob(image_path=image, prompt="bad", output_dir=tmp_path / "assets", max_retries=0)
+    job = RenderJob(
+        image_path=image, prompt="bad", output_dir=tmp_path / "assets", max_retries=0
+    )
     assets = Assets({output: {"duration": 0.5, "width": 128, "height": 128, "fps": 4}})
-    engine = VideoEngine(Workflow(), Queue([output]), Progress(), assets, poll_interval=0)
+    engine = VideoEngine(
+        Workflow(), Queue([output]), Progress(), assets, poll_interval=0
+    )
 
     with pytest.raises(TransientRenderError):
         engine.render_scene(job)

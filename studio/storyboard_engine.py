@@ -18,11 +18,27 @@ from typing import Any, Iterable, Mapping, Optional
 SCHEMA_VERSION = "1.0"
 
 SUPPORTED_LEARNING_GOALS = {
-    "colors", "numbers", "letters", "animals", "friendship", "sharing",
-    "kindness", "hygiene", "traffic rules", "nature", "math", "science",
+    "colors",
+    "numbers",
+    "letters",
+    "animals",
+    "friendship",
+    "sharing",
+    "kindness",
+    "hygiene",
+    "traffic rules",
+    "nature",
+    "math",
+    "science",
 }
 SUPPORTED_EMOTIONS = {
-    "happy", "excited", "curious", "surprised", "calm", "thinking", "celebrating",
+    "happy",
+    "excited",
+    "curious",
+    "surprised",
+    "calm",
+    "thinking",
+    "celebrating",
 }
 SUPPORTED_TRANSITIONS = {"cut", "fade", "crossfade", "zoom", "slide"}
 
@@ -140,93 +156,173 @@ class StoryboardEngine:
         self.schema_version = schema_version
         self._lock = threading.RLock()
 
-    def create_storyboard(self, episode_id: str, title: str, topic: str, target_age: str,
-                          language: str = "en", scenes: Optional[Iterable[StoryboardScene]] = None) -> Storyboard:
+    def create_storyboard(
+        self,
+        episode_id: str,
+        title: str,
+        topic: str,
+        target_age: str,
+        language: str = "en",
+        scenes: Optional[Iterable[StoryboardScene]] = None,
+    ) -> Storyboard:
         with self._lock:
             scene_list = list(scenes or [])
             self._renumber(scene_list)
             return Storyboard(
-                episode_id=episode_id, title=title, topic=topic, target_age=target_age,
-                language=language, estimated_duration=self.estimate_duration(scene_list),
-                scene_count=len(scene_list), created_at=datetime.now(timezone.utc).isoformat(),
-                version=self.schema_version, scenes=scene_list,
+                episode_id=episode_id,
+                title=title,
+                topic=topic,
+                target_age=target_age,
+                language=language,
+                estimated_duration=self.estimate_duration(scene_list),
+                scene_count=len(scene_list),
+                created_at=datetime.now(timezone.utc).isoformat(),
+                version=self.schema_version,
+                scenes=scene_list,
             )
 
-    def create_scene(self, scene_number: int, title: str, summary: str, purpose: str,
-                     characters: Iterable[str], location: str, environment: str,
-                     time_of_day: str, weather: str, learning_goal: SceneLearningGoal | Mapping[str, Any],
-                     emotion: SceneEmotion | Mapping[str, Any], camera: SceneCamera | Mapping[str, Any],
-                     actions: Optional[Iterable[SceneAction | Mapping[str, Any]]] = None,
-                     dialogues: Optional[Iterable[SceneDialogue | Mapping[str, Any]]] = None,
-                     transition: SceneTransition | Mapping[str, Any] | None = None,
-                     timing: SceneTiming | Mapping[str, Any] | None = None,
-                     metadata: SceneMetadata | Mapping[str, Any] | None = None) -> StoryboardScene:
+    def create_scene(
+        self,
+        scene_number: int,
+        title: str,
+        summary: str,
+        purpose: str,
+        characters: Iterable[str],
+        location: str,
+        environment: str,
+        time_of_day: str,
+        weather: str,
+        learning_goal: SceneLearningGoal | Mapping[str, Any],
+        emotion: SceneEmotion | Mapping[str, Any],
+        camera: SceneCamera | Mapping[str, Any],
+        actions: Optional[Iterable[SceneAction | Mapping[str, Any]]] = None,
+        dialogues: Optional[Iterable[SceneDialogue | Mapping[str, Any]]] = None,
+        transition: SceneTransition | Mapping[str, Any] | None = None,
+        timing: SceneTiming | Mapping[str, Any] | None = None,
+        metadata: SceneMetadata | Mapping[str, Any] | None = None,
+    ) -> StoryboardScene:
         with self._lock:
             return StoryboardScene(
-                scene_number=scene_number, title=title, summary=summary, purpose=purpose,
-                characters=list(characters), location=location, environment=environment,
-                time_of_day=time_of_day, weather=weather,
+                scene_number=scene_number,
+                title=title,
+                summary=summary,
+                purpose=purpose,
+                characters=list(characters),
+                location=location,
+                environment=environment,
+                time_of_day=time_of_day,
+                weather=weather,
                 learning_goal=self._coerce(SceneLearningGoal, learning_goal),
-                emotion=self._coerce(SceneEmotion, emotion), camera=self._coerce(SceneCamera, camera),
+                emotion=self._coerce(SceneEmotion, emotion),
+                camera=self._coerce(SceneCamera, camera),
                 actions=[self._coerce(SceneAction, a) for a in (actions or [])],
                 dialogues=[self._coerce(SceneDialogue, d) for d in (dialogues or [])],
-                transition=self._coerce(SceneTransition, transition or SceneTransition()),
+                transition=self._coerce(
+                    SceneTransition, transition or SceneTransition()
+                ),
                 timing=self._coerce(SceneTiming, timing or SceneTiming(0.0, 0.0, 0.0)),
                 metadata=self._coerce(SceneMetadata, metadata or SceneMetadata()),
             )
 
     def add_scene(self, storyboard: Storyboard, scene: StoryboardScene) -> Storyboard:
         with self._lock:
-            storyboard.scenes.append(scene); self._refresh(storyboard); return storyboard
+            storyboard.scenes.append(scene)
+            self._refresh(storyboard)
+            return storyboard
 
-    def remove_scene(self, storyboard: Storyboard, scene_number: int) -> StoryboardScene:
+    def remove_scene(
+        self, storyboard: Storyboard, scene_number: int
+    ) -> StoryboardScene:
         with self._lock:
             for i, scene in enumerate(storyboard.scenes):
                 if scene.scene_number == scene_number:
-                    removed = storyboard.scenes.pop(i); self._refresh(storyboard); return removed
+                    removed = storyboard.scenes.pop(i)
+                    self._refresh(storyboard)
+                    return removed
             raise ValueError(f"Scene {scene_number} does not exist")
 
-    def insert_scene(self, storyboard: Storyboard, index: int, scene: StoryboardScene) -> Storyboard:
+    def insert_scene(
+        self, storyboard: Storyboard, index: int, scene: StoryboardScene
+    ) -> Storyboard:
         with self._lock:
-            storyboard.scenes.insert(index, scene); self._refresh(storyboard); return storyboard
+            storyboard.scenes.insert(index, scene)
+            self._refresh(storyboard)
+            return storyboard
 
-    def reorder_scene(self, storyboard: Storyboard, from_index: int, to_index: int) -> Storyboard:
+    def reorder_scene(
+        self, storyboard: Storyboard, from_index: int, to_index: int
+    ) -> Storyboard:
         with self._lock:
-            scene = storyboard.scenes.pop(from_index); storyboard.scenes.insert(to_index, scene)
-            self._refresh(storyboard); return storyboard
+            scene = storyboard.scenes.pop(from_index)
+            storyboard.scenes.insert(to_index, scene)
+            self._refresh(storyboard)
+            return storyboard
 
     def validate_storyboard(self, storyboard: Storyboard) -> list[str]:
         with self._lock:
             errors: list[str] = []
             nums = [s.scene_number for s in storyboard.scenes]
-            if len(nums) != len(set(nums)): errors.append("Scene numbers must be unique")
+            if len(nums) != len(set(nums)):
+                errors.append("Scene numbers must be unique")
             for scene in storyboard.scenes:
                 prefix = f"Scene {scene.scene_number}"
-                if not scene.title.strip(): errors.append(f"{prefix} title is required")
-                if not scene.summary.strip(): errors.append(f"{prefix} summary is required")
-                if scene.learning_goal is None: errors.append(f"{prefix} learning goal is required")
-                elif scene.learning_goal.category not in SUPPORTED_LEARNING_GOALS: errors.append(f"{prefix} learning goal is unsupported")
-                if scene.camera is None: errors.append(f"{prefix} camera is required")
-                if scene.timing is None: errors.append(f"{prefix} timing is required")
-                elif not (scene.timing.minimum_seconds <= scene.timing.expected_seconds <= scene.timing.maximum_seconds): errors.append(f"{prefix} timing must satisfy min <= expected <= max")
-                if scene.emotion and scene.emotion.primary not in SUPPORTED_EMOTIONS: errors.append(f"{prefix} emotion is unsupported")
-                if scene.transition and scene.transition.type not in SUPPORTED_TRANSITIONS: errors.append(f"{prefix} transition is unsupported")
+                if not scene.title.strip():
+                    errors.append(f"{prefix} title is required")
+                if not scene.summary.strip():
+                    errors.append(f"{prefix} summary is required")
+                if scene.learning_goal is None:
+                    errors.append(f"{prefix} learning goal is required")
+                elif scene.learning_goal.category not in SUPPORTED_LEARNING_GOALS:
+                    errors.append(f"{prefix} learning goal is unsupported")
+                if scene.camera is None:
+                    errors.append(f"{prefix} camera is required")
+                if scene.timing is None:
+                    errors.append(f"{prefix} timing is required")
+                elif not (
+                    scene.timing.minimum_seconds
+                    <= scene.timing.expected_seconds
+                    <= scene.timing.maximum_seconds
+                ):
+                    errors.append(
+                        f"{prefix} timing must satisfy min <= expected <= max"
+                    )
+                if scene.emotion and scene.emotion.primary not in SUPPORTED_EMOTIONS:
+                    errors.append(f"{prefix} emotion is unsupported")
+                if (
+                    scene.transition
+                    and scene.transition.type not in SUPPORTED_TRANSITIONS
+                ):
+                    errors.append(f"{prefix} transition is unsupported")
                 for dialogue in scene.dialogues:
-                    if not dialogue.text.strip(): errors.append(f"{prefix} contains empty dialogue")
-                    if dialogue.emotion not in SUPPORTED_EMOTIONS: errors.append(f"{prefix} dialogue emotion is unsupported")
+                    if not dialogue.text.strip():
+                        errors.append(f"{prefix} contains empty dialogue")
+                    if dialogue.emotion not in SUPPORTED_EMOTIONS:
+                        errors.append(f"{prefix} dialogue emotion is unsupported")
                 for character in scene.characters:
-                    if not self._character_exists(character): errors.append(f"{prefix} character does not exist: {character}")
+                    if not self._character_exists(character):
+                        errors.append(f"{prefix} character does not exist: {character}")
             return errors
 
-    def estimate_duration(self, storyboard_or_scenes: Storyboard | Iterable[StoryboardScene]) -> float:
-        scenes = storyboard_or_scenes.scenes if isinstance(storyboard_or_scenes, Storyboard) else storyboard_or_scenes
+    def estimate_duration(
+        self, storyboard_or_scenes: Storyboard | Iterable[StoryboardScene]
+    ) -> float:
+        scenes = (
+            storyboard_or_scenes.scenes
+            if isinstance(storyboard_or_scenes, Storyboard)
+            else storyboard_or_scenes
+        )
         return float(sum(scene.timing.expected_seconds for scene in scenes))
 
-    def export_json(self, storyboard: Storyboard, path: str | Path = "storyboard.json") -> Path:
+    def export_json(
+        self, storyboard: Storyboard, path: str | Path = "storyboard.json"
+    ) -> Path:
         with self._lock:
             self._refresh(storyboard)
             output = Path(path)
-            output.write_text(json.dumps(asdict(storyboard), indent=2, ensure_ascii=False), encoding="utf-8")
+            output.write_text(
+                json.dumps(asdict(storyboard), indent=2, ensure_ascii=False),
+                encoding="utf-8",
+            )
             return output
 
     def import_json(self, path: str | Path = "storyboard.json") -> Storyboard:
@@ -244,13 +340,17 @@ class StoryboardEngine:
 
     @staticmethod
     def _renumber(scenes: list[StoryboardScene]) -> None:
-        for index, scene in enumerate(scenes, start=1): scene.scene_number = index
+        for index, scene in enumerate(scenes, start=1):
+            scene.scene_number = index
 
     @staticmethod
     def _coerce(cls: type, value: Any) -> Any:
-        if isinstance(value, cls): return value
-        if isinstance(value, Mapping): return cls(**value)
-        if is_dataclass(value): return value
+        if isinstance(value, cls):
+            return value
+        if isinstance(value, Mapping):
+            return cls(**value)
+        if is_dataclass(value):
+            return value
         raise TypeError(f"Cannot convert {type(value)!r} to {cls.__name__}")
 
     def _scene_from_dict(self, data: Mapping[str, Any]) -> StoryboardScene:
@@ -258,11 +358,15 @@ class StoryboardEngine:
 
     def _character_exists(self, name: str) -> bool:
         engine = self.character_engine
-        if engine is None: return True
+        if engine is None:
+            return True
         for method_name in ("character_exists", "has_character", "exists"):
             method = getattr(engine, method_name, None)
-            if callable(method): return bool(method(name))
+            if callable(method):
+                return bool(method(name))
         characters = getattr(engine, "characters", None)
-        if isinstance(characters, Mapping): return name in characters
-        if characters is not None: return name in characters
+        if isinstance(characters, Mapping):
+            return name in characters
+        if characters is not None:
+            return name in characters
         return True

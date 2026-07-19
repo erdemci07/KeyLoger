@@ -97,7 +97,10 @@ def test_loading_corrupted_state_safely(tmp_path):
 
 def test_loading_existing_state_never_marks_running(tmp_path):
     path = tmp_path / "progress.json"
-    path.write_text(json.dumps({"total_scenes": 1, "is_running": True, "is_completed": True}), encoding="utf-8")
+    path.write_text(
+        json.dumps({"total_scenes": 1, "is_running": True, "is_completed": True}),
+        encoding="utf-8",
+    )
     engine = ProgressEngine(path)
     snap = engine.load_existing_state()
     assert snap["is_running"] is False
@@ -122,7 +125,9 @@ def test_thread_safe_concurrent_updates(tmp_path):
     snap = engine.snapshot()
     assert snap["completed_scenes"] == 10
     assert snap["overall_percent"] == 100.0
-    assert json.loads((tmp_path / "progress.json").read_text())["completed_scenes"] == 10
+    assert (
+        json.loads((tmp_path / "progress.json").read_text())["completed_scenes"] == 10
+    )
 
 
 def test_format_helpers():

@@ -30,7 +30,9 @@ class StudioController:
     orchestration logic back into UI modules.
     """
 
-    def __init__(self, config: StudioConfig | None = None, services: StudioServices | None = None) -> None:
+    def __init__(
+        self, config: StudioConfig | None = None, services: StudioServices | None = None
+    ) -> None:
         self.config = config or StudioConfig.from_env()
         configure_logging(self.config.log_level, self.config.output_dir / "studio.log")
         self.logger = get_logger("controller")
@@ -62,7 +64,10 @@ class StudioController:
             return None
 
         tracker = ProgressTracker(job.progress)
-        request = WorkflowRequest(prompt=str(job.payload["prompt"]), metadata=dict(job.payload.get("metadata", {})))
+        request = WorkflowRequest(
+            prompt=str(job.payload["prompt"]),
+            metadata=dict(job.payload.get("metadata", {})),
+        )
         try:
             result = self.services.workflow.run(request, tracker)
         except Exception as exc:
@@ -70,6 +75,8 @@ class StudioController:
             self.logger.exception("Studio job %s failed", job.job_id)
             raise
 
-        job.progress.update(status=JobStatus.COMPLETED, percent=100.0, message="Completed")
+        job.progress.update(
+            status=JobStatus.COMPLETED, percent=100.0, message="Completed"
+        )
         self.logger.info("Studio job %s completed", job.job_id)
         return result

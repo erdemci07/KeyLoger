@@ -47,7 +47,9 @@ class StudioQueue:
 
     def complete(self, job_id: str) -> None:
         if job := self._by_id.get(job_id):
-            job.progress.update(status=JobStatus.COMPLETED, percent=100.0, message="Completed")
+            job.progress.update(
+                status=JobStatus.COMPLETED, percent=100.0, message="Completed"
+            )
 
     def fail(self, job_id: str, message: str) -> None:
         if job := self._by_id.get(job_id):

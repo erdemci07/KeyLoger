@@ -99,3 +99,13 @@ Remaining technical debt: deeper static import-cycle checks, stricter mypy typin
 ## Animation and LipSync Engine
 
 The `studio.animation` package adds a backend-independent Animation Engine after the existing Video and Audio stages. It reuses `ScenePackage`, `SceneAudioPackage`, and `AudioTimeline` contracts, builds deterministic scene-level animation timelines, dispatches to a provider, writes manifests, and supports cache/resume behavior without requiring GPU-only packages at import time.
+
+## Merge and Export Engine
+
+The pipeline now supports an optional Merge stage after Animation. The stage uses `studio.export.MergeEngine` to assemble rendered videos, audio, animation-enhanced videos, subtitles, thumbnails, metadata, and chapter information into `runtime/output/<episode_id>/`. It is backend-independent: FFmpeg is used when available for video concatenation, while deterministic mock merging keeps tests and dry-run production resumable without GPU, network, or codec dependencies.
+
+Pipeline order:
+
+Planner → Storyboard → Director → SceneComposer → Prompt → Video → Audio → Animation → Merge
+
+The Merge stage writes `episode.mp4`, `episode.wav`, `episode.srt`, `episode.vtt`, `thumbnail.png`, `metadata.json`, `chapters.json`, and `manifest.json`. Export profiles are defined in `studio/export/exporter.py` for YouTube, YouTube Shorts, TikTok, Instagram Reels, and Archive delivery.

@@ -32,7 +32,9 @@ class WorkflowResult:
 class WorkflowRunner(Protocol):
     """Protocol for current and future generation backends."""
 
-    def run(self, request: WorkflowRequest, tracker: ProgressTracker | None = None) -> WorkflowResult:
+    def run(
+        self, request: WorkflowRequest, tracker: ProgressTracker | None = None
+    ) -> WorkflowResult:
         """Execute a workflow request."""
 
 
@@ -47,9 +49,13 @@ class ComfyWorkflow:
         self.config = config
         self.logger = get_logger("workflow")
 
-    def run(self, request: WorkflowRequest, tracker: ProgressTracker | None = None) -> WorkflowResult:
+    def run(
+        self, request: WorkflowRequest, tracker: ProgressTracker | None = None
+    ) -> WorkflowResult:
         if tracker:
-            tracker.notify(status=JobStatus.RUNNING, percent=5.0, message="Workflow started")
+            tracker.notify(
+                status=JobStatus.RUNNING, percent=5.0, message="Workflow started"
+            )
 
         self.logger.info(
             "Prepared workflow request for model=%s duration=%ss",
@@ -58,7 +64,9 @@ class ComfyWorkflow:
         )
 
         if tracker:
-            tracker.notify(status=JobStatus.COMPLETED, percent=100.0, message="Workflow prepared")
+            tracker.notify(
+                status=JobStatus.COMPLETED, percent=100.0, message="Workflow prepared"
+            )
 
         return WorkflowResult(
             output_path=None,

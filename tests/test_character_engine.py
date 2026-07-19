@@ -71,7 +71,9 @@ def test_reload_reloads_changed_files(tmp_path):
 def test_thread_safety_for_concurrent_loads(tmp_path):
     engine = CharacterEngine(copy_character_tree(tmp_path))
     with ThreadPoolExecutor(max_workers=8) as executor:
-        results = list(executor.map(lambda _: engine.load_character("MinikFistik"), range(32)))
+        results = list(
+            executor.map(lambda _: engine.load_character("MinikFistik"), range(32))
+        )
     assert all(character is results[0] for character in results)
 
 

@@ -97,7 +97,11 @@ class CharacterEngine:
 
     def __init__(self, characters_dir: str | Path | None = None) -> None:
         base_dir = Path(__file__).resolve().parents[1]
-        self.characters_dir = Path(characters_dir) if characters_dir else base_dir / "assets" / "characters"
+        self.characters_dir = (
+            Path(characters_dir)
+            if characters_dir
+            else base_dir / "assets" / "characters"
+        )
         self._cache: dict[str, _CacheEntry] = {}
         self._lock = threading.RLock()
 
@@ -105,7 +109,9 @@ class CharacterEngine:
         with self._lock:
             if not self.characters_dir.exists():
                 return []
-            return sorted(path.name for path in self.characters_dir.iterdir() if path.is_dir())
+            return sorted(
+                path.name for path in self.characters_dir.iterdir() if path.is_dir()
+            )
 
     def exists(self, name: str) -> bool:
         with self._lock:
@@ -119,19 +125,25 @@ class CharacterEngine:
         with self._lock:
             path = self._character_path(name)
             if not path.is_dir():
-                raise CharacterNotFoundError(f"Character '{name}' was not found in {self.characters_dir}.")
+                raise CharacterNotFoundError(
+                    f"Character '{name}' was not found in {self.characters_dir}."
+                )
             self.validate_character(name)
             fingerprint = self._fingerprint(path)
             cached = self._cache.get(path.name)
             if cached and cached.fingerprint == fingerprint:
                 return cached.character
             character = self._read_character(path)
-            self._cache[path.name] = _CacheEntry(character=character, fingerprint=fingerprint)
+            self._cache[path.name] = _CacheEntry(
+                character=character, fingerprint=fingerprint
+            )
             return character
 
     def reload(self) -> dict[str, Character]:
         with self._lock:
-            stale = [key for key in self._cache if not (self.characters_dir / key).is_dir()]
+            stale = [
+                key for key in self._cache if not (self.characters_dir / key).is_dir()
+            ]
             for key in stale:
                 self._cache.pop(key, None)
             return self.load_all()
@@ -162,8 +174,14 @@ class CharacterEngine:
         with self._lock:
             path = self._character_path(name)
             if not path.is_dir():
-                raise CharacterNotFoundError(f"Character '{name}' was not found in {self.characters_dir}.")
-            missing = [file_name for file_name in self.REQUIRED_FILES if not (path / file_name).is_file()]
+                raise CharacterNotFoundError(
+                    f"Character '{name}' was not found in {self.characters_dir}."
+                )
+            missing = [
+                file_name
+                for file_name in self.REQUIRED_FILES
+                if not (path / file_name).is_file()
+            ]
             if missing:
                 raise CharacterValidationError(
                     f"Character '{path.name}' is missing required file(s): {', '.join(missing)}."
@@ -204,12 +222,20 @@ class CharacterEngine:
             negative_prompt=(path / "prompt_negative.txt").read_text(encoding="utf-8"),
         )
 
-    def _fingerprint(self, path: Path) -> tuple[tuple[str, int | None, int | None], ...]:
+    def _fingerprint(
+        self, path: Path
+    ) -> tuple[tuple[str, int | None, int | None], ...]:
         entries = []
         for file_name in (*self.REQUIRED_FILES, *self.OPTIONAL_FILES):
             file_path = path / file_name
             stat = file_path.stat() if file_path.exists() else None
-            entries.append((file_name, stat.st_mtime_ns if stat else None, stat.st_size if stat else None))
+            entries.append(
+                (
+                    file_name,
+                    stat.st_mtime_ns if stat else None,
+                    stat.st_size if stat else None,
+                )
+            )
         return tuple(entries)
 
     def _load_json(self, path: Path) -> dict[str, Any]:

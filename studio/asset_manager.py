@@ -31,8 +31,13 @@ class AssetManager:
     def list_assets(self, kind: str | None = None) -> list[AssetRef]:
         if not self.asset_dir.exists():
             return []
-        paths: Iterable[Path] = (path for path in self.asset_dir.iterdir() if path.is_file())
-        assets = [AssetRef(name=path.stem, path=path, kind=path.suffix.lstrip(".").lower()) for path in paths]
+        paths: Iterable[Path] = (
+            path for path in self.asset_dir.iterdir() if path.is_file()
+        )
+        assets = [
+            AssetRef(name=path.stem, path=path, kind=path.suffix.lstrip(".").lower())
+            for path in paths
+        ]
         if kind is None:
             return assets
         normalized = kind.lower().lstrip(".")
