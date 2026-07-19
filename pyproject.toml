@@ -1,0 +1,9 @@
+[project]
+name = "minikfistik-studio"
+version = "0.1.0"
+description = "Production asset management utilities for MinikFistik Studio."
+requires-python = ">=3.10"
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]

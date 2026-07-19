@@ -1,0 +1,16 @@
+low quality
+blurry
+bad anatomy
+extra fingers
+duplicate limbs
+cropped
+text
+watermark
+logo
+low resolution
+artifacts
+compression
+deformed face
+flickering
+character inconsistency
+identity drift

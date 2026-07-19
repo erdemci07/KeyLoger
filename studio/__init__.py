@@ -1,6 +1,8 @@
-"""MinikFistik Studio core package."""
+"""Core package for the MinikFistik local AI animation studio."""
 
-from studio.memory import (
+from .config import StudioConfig
+from .controller import StudioController
+from .memory import (
     CameraMemory,
     CharacterMemory,
     DialogueMemory,
@@ -13,9 +15,11 @@ from studio.memory import (
     StatisticsMemory,
     VocabularyMemory,
 )
-from studio.memory_engine import MemoryEngine
+from .memory_engine import MemoryEngine
 
 __all__ = [
+    "StudioConfig",
+    "StudioController",
     "CameraMemory",
     "CharacterMemory",
     "DialogueMemory",

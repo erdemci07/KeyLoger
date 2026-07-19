@@ -1,0 +1,10 @@
+{
+  "name": "Minik Fistik",
+  "id": "minik_fistik",
+  "age": "4",
+  "gender": "child",
+  "role": "main",
+  "description": "Curious happy preschool child.",
+  "default_expression": "smile",
+  "default_pose": "standing"
+}
