@@ -52,6 +52,7 @@ def format_duration(seconds: float | int | None) -> str:
     return " ".join(parts)
 
 
+
 def format_eta(seconds: float | int | None) -> str:
     """Format an ETA value or return a calculating placeholder."""
     return format_duration(seconds)
