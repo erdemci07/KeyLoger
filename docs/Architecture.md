@@ -116,8 +116,10 @@ The production package adds a UI-neutral `ProductionController` above the existi
 
 ## Studio UI v2
 
-Studio UI v2 adds a production browser interface in `studio.ui` while preserving the existing Gradio deployment model. The UI is a thin adapter over `ProductionController`: form callbacks create `EpisodeRequest` and `ProductionOptions` objects, then call controller validation, draft creation, dry-run, mock, or production methods. It does not duplicate planning, rendering, audio, animation, merge, export, queue, memory, or retry business logic.
+Studio UI v2 is now a Turkish, mobile-first video creation interface. The default page is **Video Oluştur**, with a beginner-friendly five-step wizard that hides production complexity until the user opens **Üretim Durumu**. The UI still preserves the Gradio deployment model through `studio.ui.create_app()` and `python -m studio.ui`.
 
-The layout is organized as a left navigation sidebar, central workspace, right inspector, sticky top navigation, and bottom status bar. The persistent brand signature `AI Production Engine • faruk07` is rendered in the status area so it remains visible without overlapping forms or controls. CSS media queries support desktop, laptop, and tablet breakpoints, with light-theme support via `prefers-color-scheme`.
+The UI remains a thin adapter over `ProductionController`: validation, draft creation, dry runs, mock runs, production runs, manifests, health checks, and progress values all come from controller and engine contracts. Pipeline stages are rendered only on the production progress page, while raw JSON and technical diagnostics are restricted to **Geliştirici**.
 
-The UI exposes dashboard, episode creation, production pipeline, progress, queue, memory, character, asset, export, log, health, settings, and developer navigation affordances. Production state is read from controller manifests and `ProgressEngine` snapshots for live progress display.
+Mobile Safari support is built around a bottom navigation bar, safe-area-aware sticky actions, 16px inputs, 44px touch targets, and no desktop inspector on small screens. The persistent signature `AI Production Engine • faruk07` remains visible without overlapping controls.
+
+The production button now uses the real Wan 2.2 image-to-video ComfyUI API workflow in `studio.workflow.ComfyWorkflow` for production mode. Uploaded starting images are copied into managed runtime inputs, the workflow template at `workflows/wan22/wan22_i2v_api.json` is validated and deep-copied, ComfyUI is checked through `/system_stats`, and completion is accepted only after a real MP4 exists in `runtime/outputs/`. Dry-run and mock modes continue to use the existing `ProductionController` path without contacting ComfyUI.

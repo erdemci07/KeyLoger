@@ -1,42 +1,93 @@
 # Studio UI v2
 
-Studio UI v2 is the final desktop-browser interface for operating MinikFistik Studio. It upgrades the Gradio application rather than replacing deployment patterns: `studio.ui.create_app()` returns a launchable Gradio Blocks app and `python -m studio.ui` launches it directly.
+Studio UI v2 is a Turkish, mobile-first video creation interface for MinikFıstık Studio. It is designed for beginners who do not know AI models, ComfyUI workflows, prompts, seeds, or production settings. The interface keeps orchestration inside `ProductionController`; the UI only converts friendly form values into `EpisodeRequest` and `ProductionOptions`.
 
-## Layout
+## Turkish beginner workflow
 
-- **Top navigation**: studio name, project/episode context, production mode, GPU/VRAM, CPU/RAM, theme, settings, and notifications.
-- **Left sidebar**: Dashboard, Episodes, Production, Characters, Assets, Memory, Queue, Exports, Logs, Settings, Health, and Developer entries with icons and keyboard-focus styles.
-- **Center workspace**: dashboard statistics, quick production overview, episode creation, and pipeline cards.
-- **Right inspector**: selected episode/job/scene/memory/export details rendered from UI state and progress models.
-- **Bottom status bar**: mode, provider, GPU, FPS, queue size, version, and `AI Production Engine • faruk07`.
+The default page is **Video Oluştur** and the first visible content is **Yeni Video Oluştur** with the guidance text “Konunu, karakterini ve başlangıç görselini seç. Gerisini MinikFıstık Studio hazırlasın.” The creation flow is a five-step wizard:
 
-## Components
+1. **Video Bilgileri** — video title, topic, target age, and friendly duration preset.
+2. **Karakter ve Ortam** — characters, environment, and optional learning goal.
+3. **Görsel ve Hareket** — starting image upload and movement description.
+4. **Video Ayarları** — duration, video format, and quality preset.
+5. **Kontrol ve Üretim** — validation, draft saving, dry run, simulation, or final production.
 
-- `StudioUIV2` owns UI-only state, Gradio wiring, event capture, and render-model helpers.
-- `StudioUIState` stores selected page, selected episode/item, and theme.
-- `render_shell()` creates the responsive shell used across Studio pages.
-- `studio_css()` defines rounded cards, subtle shadows, light/dark theme behavior, responsive breakpoints, focus states, and the brand signature.
+The beginner choices are Turkish labels mapped internally to production-safe values. For example, “Masal kitabı” maps to `storybook`, “YouTube yatay video” maps to `youtube`, and “Hızlı Test” maps to the Wan 2.2 4-step LoRA preset. The starting image is mandatory for the current Wan 2.2 image-to-video workflow.
 
-## Episode creation flow
+## Mobile navigation
 
-The Episode Creator collects title, topic, age range, duration, target language, characters, environment, learning goals, style preset, voice preset, animation preset, export profile, and collapsible advanced JSON settings. Buttons map directly to controller operations:
+Below 768px the desktop sidebar is hidden and a compact bottom navigation bar is shown with five primary destinations:
 
-- **Validate** → `ProductionController.validate_request()`
-- **Save Draft** → `ProductionController.create_episode()`
-- **Dry Run** → `ProductionController.produce_episode()` with `ProductionMode.DRY_RUN`
-- **Mock Run** → `ProductionController.produce_episode()` with `ProductionMode.MOCK`
-- **Produce Episode** → `ProductionController.produce_episode()` with `ProductionMode.PRODUCTION`
+- Video Oluştur
+- Videolarım
+- Üretim
+- Dosyalar
+- Ayarlar
 
-## State flow and ProductionController integration
+The bottom navigation and sticky production action respect mobile Safari safe areas with `env(safe-area-inset-bottom)`. Inputs and buttons use at least 16px font size and 44px touch targets to avoid iPhone auto-zoom and improve touch comfort.
 
-Studio UI v2 translates browser form values into `EpisodeRequest` metadata and `ProductionOptions`. From that point onward, production work remains in `ProductionController` and existing engines. The UI reads controller manifests for episode status, stage history, scene states, export outputs, warnings, failures, and health checks. It reads `ProgressEngine` snapshots for live progress fields such as overall progress, scene progress, ETA, current stage, current scene, completed scenes, failed scenes, queued scenes, and running workers.
+## Production progress page
 
-## Accessibility and responsiveness
+Large pipeline stages are intentionally not shown above the video creation form. They appear on **Üretim Durumu**, which displays:
 
-Navigation buttons include ARIA labels, keyboard focus outlines, high-contrast-friendly borders, reasonable system font scaling, and responsive layout rules. Wide screens use sidebar/workspace/inspector columns; tablet layouts collapse the inspector; small layouts keep the signature visible in the status area without overlapping controls.
+- overall production percentage
+- current operation
+- current scene
+- estimated remaining time
+- completed scenes
+- failed scenes
+- queued scenes
+- production start time
+- generated video file
 
-## Future improvements
+The pipeline timeline uses Turkish stage names: Hafıza, Planlama, Hikâye, Yönetmenlik, Sahne Tasarımı, İçerik Hazırlama, Video, Ses, Animasyon, Birleştirme, and Dışa Aktarma. On mobile this appears as a compact vertical timeline.
 
-- Add real virtual scrolling when render-job and log counts exceed the initial lightweight UI lists.
-- Add richer notification persistence after the backend exposes a notification store.
-- Add provider-specific GPU/VRAM telemetry when deployment environments standardize device metrics.
+## Advanced settings
+
+**Gelişmiş Ayarlar** is collapsed by default and includes the warning “Bu alan normal video üretimi için gerekli değildir.” Existing advanced JSON remains supported internally, but raw JSON is not shown to beginner users by default. Technical JSON output belongs on the **Geliştirici** page.
+
+## Launch locally
+
+From the repository root:
+
+```bash
+python -m studio.ui
+```
+
+The app reads `STUDIO_HOST` and `STUDIO_PORT`; defaults are `0.0.0.0` and `7860`.
+
+## Update and restart on Vast.ai
+
+Two deployment scripts are provided:
+
+```bash
+scripts/restart_studio.sh
+scripts/update_and_restart_studio.sh
+```
+
+`restart_studio.sh` activates `/workspace/.venv`, changes to `/workspace/MinikFistikStudio`, keeps ComfyUI running, stops only the previous MinikFıstık Studio process recorded in the Studio PID file, starts the UI with `nohup`, and verifies the configured port responds.
+
+`update_and_restart_studio.sh` refuses to continue when tracked local changes exist, fetches origin, checks out `main`, pulls with `--ff-only`, installs the project with `python -m pip install -e .`, and then calls `scripts/restart_studio.sh`.
+
+## Environment variables
+
+- `COMFYUI_URL` — defaults to `http://127.0.0.1:8188`.
+- `STUDIO_HOST` — defaults to `0.0.0.0`.
+- `STUDIO_PORT` — defaults to `7860`.
+
+## Runtime files
+
+- Log file: `runtime/studio-ui.log`
+- PID file: `runtime/studio-ui.pid`
+
+Runtime production files are not deleted by either deployment script.
+
+## Footer
+
+The footer signature is displayed exactly as:
+
+**AI Production Engine • faruk07**
+
+## Wan 2.2 production integration
+
+When **Videoyu Oluştur** is used in production mode, Studio validates and copies the uploaded PNG/JPG/JPEG/WEBP starting image into `runtime/inputs/`, assembles a simple child-friendly prompt, submits `workflows/wan22/wan22_i2v_api.json` through the ComfyUI HTTP API, and copies the real MP4 result into `runtime/outputs/`. A production run is only reported as ready when the generated video file exists. Full node mapping and troubleshooting are documented in `docs/ComfyUIWan22Integration.md`.
