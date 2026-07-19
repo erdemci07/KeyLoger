@@ -1,0 +1,1 @@
+{educational_goal} for {age_group}, clear educational action about {topic}
