@@ -39,6 +39,38 @@ class StudioConfig:
     audio_ducking_amount: float = 0.5
     audio_provider_retry_count: int = 1
     audio_provider_options: dict[str, dict[str, str]] = field(default_factory=dict)
+
+    production_runtime_directory: Path = field(
+        default_factory=lambda: Path("runtime/production")
+    )
+    default_production_mode: str = "dry_run"
+    manifest_schema_version: str = "1.0"
+    continue_on_optional_failure: bool = True
+    subtitles_enabled: bool = True
+    thumbnail_enabled: bool = True
+    strict_final_validation: bool = True
+    maximum_parallel_scenes: int = 1
+    stage_weights: dict[str, int] = field(
+        default_factory=lambda: {
+            "validation": 2,
+            "memory": 3,
+            "planning": 5,
+            "storyboard": 5,
+            "direction": 5,
+            "composition": 5,
+            "prompting": 5,
+            "video": 35,
+            "audio": 15,
+            "animation": 10,
+            "merge_export": 8,
+            "finalization": 2,
+        }
+    )
+    retry_policy: dict[str, object] = field(default_factory=dict)
+    pause_poll_interval: float = 0.2
+    cancellation_timeout: float = 5.0
+    health_check_timeout: float = 5.0
+    save_memory_after_completion: bool = True
     pipeline_runtime_directory: Path = field(
         default_factory=lambda: Path("runtime/pipeline")
     )
