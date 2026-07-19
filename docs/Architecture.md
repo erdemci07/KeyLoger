@@ -68,3 +68,30 @@ Core responsibilities:
 - export atomic timeline and manifest JSON files under `runtime/audio/<episode_id>/`.
 
 The public entry point is `AudioEngine`. It registers providers behind the `AudioProvider` interface, ships with an offline `MockAudioProvider`, and keeps Kokoro, XTTS, and Piper integrations lazily imported so `import studio.audio` remains dependency-light.
+
+## Production Pipeline Stabilization Audit
+
+The integration sprint keeps the dependency direction explicit: configuration and shared contracts feed domain engines; domain engines feed composition and scheduling; rendering and audio stay below the integration pipeline; UI code remains above the pipeline. Lower-level engines do not import Gradio or UI modules, VideoEngine and AudioEngine remain independent, SceneComposer only packages scene data, PromptEngine only builds prompts, QueueManager only persists render jobs, and MemoryEngine remains provider-independent.
+
+```mermaid
+flowchart TD
+  Config[config and shared contracts] --> Domain[AIPlanner / MemoryEngine / StoryboardEngine / DirectorEngine]
+  Domain --> Compose[SceneComposer / PromptEngine]
+  Compose --> Schedule[QueueManager / RenderScheduler]
+  Schedule --> Video[VideoEngine]
+  Compose --> Audio[AudioEngine]
+  Video --> Integration[StudioPipeline integration]
+  Audio --> Integration
+  Integration --> UI[UI]
+```
+
+Important corrections made in this audit:
+
+- Added a lightweight `studio.integration` package instead of duplicating engine-owned models.
+- Standardized pipeline identifiers around `episode_id`, deterministic `scene_id`, and one-based `scene_number`.
+- Standardized integration durations to seconds and progress to `0.0..100.0` percentages.
+- Added deterministic manifest serialization with atomic writes and configuration fingerprint checks.
+- Kept optional video, TTS, and prompt-provider dependencies out of tests by supporting dry-run/mock mode.
+- Added integration configuration fields without removing existing `StudioConfig` APIs.
+
+Remaining technical debt: deeper static import-cycle checks, stricter mypy typing across legacy modules, and broader adapter coverage for future ProductionController work should be addressed before LipSync, MergeEngine, or ProductionController are implemented.
