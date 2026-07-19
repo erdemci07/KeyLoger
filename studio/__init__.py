@@ -17,10 +17,12 @@ from .memory import (
 from .memory_engine import MemoryEngine
 from .progress import ProgressEngine
 from .audio import AudioEngine
+from .animation import AnimationEngine
 
 __all__ = [
     "StudioConfig",
     "AudioEngine",
+    "AnimationEngine",
     "StudioController",
     "CameraMemory",
     "CharacterMemory",
@@ -37,8 +39,10 @@ __all__ = [
     "VocabularyMemory",
 ]
 
+
 def __getattr__(name: str):
     if name == "StudioController":
         from .controller import StudioController
+
         return StudioController
     raise AttributeError(f"module 'studio' has no attribute {name!r}")

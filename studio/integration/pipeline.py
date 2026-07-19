@@ -8,6 +8,7 @@ from typing import Any
 import logging
 
 from studio.audio.audio_engine import AudioEngine
+from studio.animation import AnimationEngine
 from studio.director_engine import DirectorEngine
 from studio.progress import ProgressEngine
 from studio.prompt_engine import PromptEngine
@@ -68,6 +69,8 @@ class StudioPipeline:
         video_engine: Any = None,
         audio_engine: Any = None,
         progress_engine: Any = None,
+        animation_engine: Any = None,
+        animation_enabled: bool = False,
         runtime_directory: str | Path = "runtime/pipeline",
         dry_run: bool = True,
         mock_mode: bool = True,
@@ -94,6 +97,10 @@ class StudioPipeline:
         self.progress_engine = progress_engine or ProgressEngine(
             Path(runtime_directory) / "progress.json"
         )
+        self.animation_engine = animation_engine or AnimationEngine(
+            output_directory=Path(runtime_directory) / "animation"
+        )
+        self.animation_enabled = animation_enabled
         self.runtime_directory = Path(runtime_directory)
         self.dry_run = dry_run
         self.mock_mode = mock_mode
@@ -116,6 +123,7 @@ class StudioPipeline:
                 ),
                 "max_scene_retries": self.max_scene_retries,
                 "pipeline_version": PIPELINE_VERSION,
+                "animation_enabled": self.animation_enabled,
             }
         )
         root = (
@@ -251,6 +259,23 @@ class StudioPipeline:
         )
         self.progress_engine.update_scene_progress(70, "Video completed")
         audio_result = self.generate_scene_audio(package, ctx.runtime_directory)
+        animation_pkg = None
+        final_video_path = str(video_path)
+        if self.animation_enabled:
+            self.progress_engine.update_scene_progress(75, "Preparing animation")
+            animation_pkg = self.animation_engine.animate_scene(
+                package,
+                video_path,
+                audio_result,
+                output_path=ctx.runtime_directory
+                / "animation"
+                / ctx.request.episode_id
+                / "scenes"
+                / f"scene_{number:03d}"
+                / "animated_scene.mp4",
+            )
+            final_video_path = animation_pkg.animated_video_path
+            self.progress_engine.update_scene_progress(90, "Animation completed")
         result = ScenePipelineResult(
             ctx.request.episode_id,
             sid,
@@ -259,7 +284,7 @@ class StudioPipeline:
             float(getattr(package, "estimated_duration", 0)),
             getattr(prompt_pkg, "full_positive_prompt", str(prompt_pkg)),
             getattr(prompt_pkg, "full_negative_prompt", ""),
-            str(video_path),
+            final_video_path,
             getattr(audio_result, "scene_wav_path", None),
             [
                 PipelineWarning("audio_warning", w, "generating_audio", sid)
@@ -269,13 +294,18 @@ class StudioPipeline:
             {
                 "audio_request": scene_package_to_audio_request(
                     package, ctx.runtime_directory
-                )
+                ),
+                "animation": animation_pkg.to_dict() if animation_pkg else None,
             },
         )
         self.progress_engine.complete_scene(number, result.duration_seconds)
         if manifest is not None:
             manifest["completed_scenes"].append(number)
             manifest["video_outputs"][sid] = result.video_output_path
+            if animation_pkg:
+                manifest.setdefault("animation_outputs", {})[
+                    sid
+                ] = animation_pkg.animated_video_path
             manifest["audio_outputs"][sid] = result.audio_output_path
             manifest["scene_results"] = [
                 *manifest.get("scene_results", []),

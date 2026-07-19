@@ -95,3 +95,7 @@ Important corrections made in this audit:
 - Added integration configuration fields without removing existing `StudioConfig` APIs.
 
 Remaining technical debt: deeper static import-cycle checks, stricter mypy typing across legacy modules, and broader adapter coverage for future ProductionController work should be addressed before LipSync, MergeEngine, or ProductionController are implemented.
+
+## Animation and LipSync Engine
+
+The `studio.animation` package adds a backend-independent Animation Engine after the existing Video and Audio stages. It reuses `ScenePackage`, `SceneAudioPackage`, and `AudioTimeline` contracts, builds deterministic scene-level animation timelines, dispatches to a provider, writes manifests, and supports cache/resume behavior without requiring GPU-only packages at import time.
