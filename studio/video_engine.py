@@ -77,7 +77,14 @@ class RenderJob:
 class VideoEngine:
     """Thread-safe orchestration layer for video rendering workflows."""
 
-    TRANSIENT_STATUSES = {"queued", "running", "timeout", "temporary_error", "transient_error", "missing_output"}
+    TRANSIENT_STATUSES = {
+        "queued",
+        "running",
+        "timeout",
+        "temporary_error",
+        "transient_error",
+        "missing_output",
+    }
     FAILURE_STATUSES = {"failed", "error", "cancelled", "canceled"}
 
     def __init__(
@@ -113,7 +120,9 @@ class VideoEngine:
 
     def render_scene(self, job: Any) -> Path:
         """Render a scene, validate it, persist it, and return the video path."""
-        attempts_allowed = int(self._job_value(job, "max_retries", self.max_retries)) + 1
+        attempts_allowed = (
+            int(self._job_value(job, "max_retries", self.max_retries)) + 1
+        )
         last_error: Exception | None = None
         with self._lock:
             self._job = job
@@ -131,11 +140,17 @@ class VideoEngine:
                 validated = self.validate_output(output)
                 saved = self._save_output(validated, job)
                 self._finish_metrics()
-                self._notify("render_completed", job, {"path": str(saved), "metrics": self.metrics})
+                self._notify(
+                    "render_completed",
+                    job,
+                    {"path": str(saved), "metrics": self.metrics},
+                )
                 return saved
             except TransientRenderError as exc:
                 last_error = exc
-                self._notify("render_retry", job, {"attempt": attempt, "error": str(exc)})
+                self._notify(
+                    "render_retry", job, {"attempt": attempt, "error": str(exc)}
+                )
                 self.cleanup()
                 if attempt >= attempts_allowed:
                     break
@@ -147,8 +162,14 @@ class VideoEngine:
                 raise PermanentRenderError(str(exc)) from exc
 
         self._finish_metrics()
-        self._notify("render_failed", job, {"error": str(last_error) if last_error else "unknown transient failure"})
-        raise TransientRenderError(str(last_error) if last_error else "render failed after retries")
+        self._notify(
+            "render_failed",
+            job,
+            {"error": str(last_error) if last_error else "unknown transient failure"},
+        )
+        raise TransientRenderError(
+            str(last_error) if last_error else "render failed after retries"
+        )
 
     def prepare_workflow(self, job: Any) -> Any:
         """Build a 4-step workflow with source image and prompts applied."""
@@ -166,20 +187,26 @@ class VideoEngine:
         else:
             workflow = {}
 
-        workflow.update({
-            "image_path": str(image_path),
-            "prompt": self._job_value(job, "prompt", ""),
-            "negative_prompt": self._job_value(job, "negative_prompt", ""),
-            "steps": 4,
-            "four_step_mode": True,
-        })
+        workflow.update(
+            {
+                "image_path": str(image_path),
+                "prompt": self._job_value(job, "prompt", ""),
+                "negative_prompt": self._job_value(job, "negative_prompt", ""),
+                "steps": 4,
+                "four_step_mode": True,
+            }
+        )
         if hasattr(self.workflow_engine, "apply_prompts"):
-            workflow = self.workflow_engine.apply_prompts(workflow, workflow["prompt"], workflow["negative_prompt"])
+            workflow = self.workflow_engine.apply_prompts(
+                workflow, workflow["prompt"], workflow["negative_prompt"]
+            )
         if hasattr(self.workflow_engine, "enable_four_step_mode"):
             workflow = self.workflow_engine.enable_four_step_mode(workflow)
         with self._lock:
             self._workflow = workflow
-            self.metrics.steps = int(workflow.get("steps", 4)) if isinstance(workflow, Mapping) else 4
+            self.metrics.steps = (
+                int(workflow.get("steps", 4)) if isinstance(workflow, Mapping) else 4
+            )
         return workflow
 
     def submit(self) -> Any:
@@ -207,12 +234,16 @@ class VideoEngine:
             self._capture_metrics(status)
             self._notify("render_progress", self._job, status)
             if name in {"completed", "complete", "succeeded", "success"}:
-                output = self._value(status, "output_path", self._value(status, "path", None))
+                output = self._value(
+                    status, "output_path", self._value(status, "path", None)
+                )
                 if output is None:
                     raise TransientRenderError("render completed without output path")
                 return Path(output)
             if name in self.FAILURE_STATUSES:
-                retryable = bool(self._value(status, "transient", False)) or self._is_transient_message(self._value(status, "error", ""))
+                retryable = bool(
+                    self._value(status, "transient", False)
+                ) or self._is_transient_message(self._value(status, "error", ""))
                 error_cls = TransientRenderError if retryable else PermanentRenderError
                 raise error_cls(str(self._value(status, "error", name)))
             self._sleep(self.poll_interval)
@@ -226,12 +257,23 @@ class VideoEngine:
         if path.stat().st_size < self.validation.min_file_size_bytes:
             raise TransientRenderError("generated video is empty")
         metadata = self._probe_video(path)
-        min_duration = float(self._job_value(self._job, "min_duration_seconds", self.validation.min_duration_seconds))
-        min_width = int(self._job_value(self._job, "min_width", self.validation.min_width))
-        min_height = int(self._job_value(self._job, "min_height", self.validation.min_height))
+        min_duration = float(
+            self._job_value(
+                self._job, "min_duration_seconds", self.validation.min_duration_seconds
+            )
+        )
+        min_width = int(
+            self._job_value(self._job, "min_width", self.validation.min_width)
+        )
+        min_height = int(
+            self._job_value(self._job, "min_height", self.validation.min_height)
+        )
         if metadata.get("duration", 0.0) < min_duration:
             raise TransientRenderError("generated video duration is below minimum")
-        if metadata.get("width", 0) < min_width or metadata.get("height", 0) < min_height:
+        if (
+            metadata.get("width", 0) < min_width
+            or metadata.get("height", 0) < min_height
+        ):
             raise TransientRenderError("generated video resolution is below minimum")
         with self._lock:
             self.metrics.fps = metadata.get("fps") or self.metrics.fps
@@ -261,7 +303,9 @@ class VideoEngine:
         output_dir = Path(self._job_value(job, "output_dir", path.parent))
         output_dir.mkdir(parents=True, exist_ok=True)
         if hasattr(self.asset_manager, "save_output"):
-            return Path(self.asset_manager.save_output(path, job=job, asset_type="video"))
+            return Path(
+                self.asset_manager.save_output(path, job=job, asset_type="video")
+            )
         if hasattr(self.asset_manager, "save_video"):
             return Path(self.asset_manager.save_video(path, job=job))
         destination = output_dir / path.name
@@ -277,27 +321,51 @@ class VideoEngine:
         return self._ffprobe(path)
 
     def _ffprobe(self, path: Path) -> dict[str, float | int | None]:
-        cmd = ["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height,r_frame_rate,duration", "-of", "default=noprint_wrappers=1:nokey=1", str(path)]
+        cmd = [
+            "ffprobe",
+            "-v",
+            "error",
+            "-select_streams",
+            "v:0",
+            "-show_entries",
+            "stream=width,height,r_frame_rate,duration",
+            "-of",
+            "default=noprint_wrappers=1:nokey=1",
+            str(path),
+        ]
         try:
-            completed = subprocess.run(cmd, check=True, capture_output=True, text=True, timeout=15)
+            completed = subprocess.run(
+                cmd, check=True, capture_output=True, text=True, timeout=15
+            )
         except (FileNotFoundError, subprocess.SubprocessError):
-            return {"duration": self.validation.min_duration_seconds, "width": self.validation.min_width, "height": self.validation.min_height, "fps": None}
+            return {
+                "duration": self.validation.min_duration_seconds,
+                "width": self.validation.min_width,
+                "height": self.validation.min_height,
+                "fps": None,
+            }
         lines = completed.stdout.splitlines()
         width = int(lines[0]) if len(lines) > 0 and lines[0].isdigit() else 0
         height = int(lines[1]) if len(lines) > 1 and lines[1].isdigit() else 0
         fps = self._parse_rate(lines[2]) if len(lines) > 2 else None
-        duration = float(lines[3]) if len(lines) > 3 and lines[3] not in {"N/A", ""} else 0.0
+        duration = (
+            float(lines[3]) if len(lines) > 3 and lines[3] not in {"N/A", ""} else 0.0
+        )
         return {"duration": duration, "width": width, "height": height, "fps": fps}
 
     def _finish_metrics(self) -> None:
         with self._lock:
             self.metrics.completed_at = self._clock()
             if self.metrics.started_at is not None:
-                self.metrics.render_duration_seconds = self.metrics.completed_at - self.metrics.started_at
+                self.metrics.render_duration_seconds = (
+                    self.metrics.completed_at - self.metrics.started_at
+                )
 
     def _capture_metrics(self, status: Any) -> None:
         with self._lock:
-            self.metrics.vram_usage_mb = self._value(status, "vram_usage_mb", self.metrics.vram_usage_mb)
+            self.metrics.vram_usage_mb = self._value(
+                status, "vram_usage_mb", self.metrics.vram_usage_mb
+            )
             self.metrics.fps = self._value(status, "fps", self.metrics.fps)
 
     def _notify(self, event: str, job: Any, payload: Any) -> None:
@@ -317,7 +385,10 @@ class VideoEngine:
     @staticmethod
     def _is_transient_message(message: Any) -> bool:
         text = str(message).lower()
-        return any(token in text for token in ("timeout", "tempor", "busy", "connection", "missing output"))
+        return any(
+            token in text
+            for token in ("timeout", "tempor", "busy", "connection", "missing output")
+        )
 
     @staticmethod
     def _value(source: Any, name: str, default: Any = None) -> Any:

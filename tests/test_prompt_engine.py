@@ -35,7 +35,17 @@ def test_loading_fragments():
 
 def test_building_positive_prompts_order():
     prompt = PromptEngine().build_positive(context())
-    expected = ["Mina", "classroom", "learning colors", "happy", "pointing", "wide shot", "bright classroom", "2D cartoon", "same character"]
+    expected = [
+        "Mina",
+        "classroom",
+        "learning colors",
+        "happy",
+        "pointing",
+        "wide shot",
+        "bright classroom",
+        "2D cartoon",
+        "same character",
+    ]
     positions = [prompt.index(part) for part in expected]
     assert positions == sorted(positions)
 
@@ -74,7 +84,9 @@ def test_caching_and_reload(tmp_path):
 def test_thread_safety():
     engine = PromptEngine()
     with concurrent.futures.ThreadPoolExecutor(max_workers=8) as pool:
-        results = list(pool.map(lambda _: engine.build(context()).full_positive_prompt, range(32)))
+        results = list(
+            pool.map(lambda _: engine.build(context()).full_positive_prompt, range(32))
+        )
     assert len(set(results)) == 1
 
 

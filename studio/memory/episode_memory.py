@@ -6,7 +6,6 @@ from dataclasses import asdict, dataclass, field
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Mapping, Optional
 
-
 VALID_LEVELS = {"Beginner", "Intermediate", "Advanced"}
 
 
@@ -35,7 +34,11 @@ class DialogueMemory:
     def from_dict(cls, data: Mapping[str, Any] | str) -> "DialogueMemory":
         if isinstance(data, str):
             return cls(text=data)
-        return cls(text=str(data.get("text", "")), character=data.get("character"), scene_id=data.get("scene_id"))
+        return cls(
+            text=str(data.get("text", "")),
+            character=data.get("character"),
+            scene_id=data.get("scene_id"),
+        )
 
 
 @dataclass
@@ -49,7 +52,10 @@ class LearningMemory:
 
     @classmethod
     def from_dict(cls, data: Mapping[str, Any]) -> "LearningMemory":
-        return cls(goals=[str(item) for item in _list(data.get("goals"))], level=str(data.get("level", "Beginner")))
+        return cls(
+            goals=[str(item) for item in _list(data.get("goals"))],
+            level=str(data.get("level", "Beginner")),
+        )
 
 
 @dataclass
@@ -81,7 +87,11 @@ class EnvironmentMemory:
     def from_dict(cls, data: Mapping[str, Any] | str) -> "EnvironmentMemory":
         if isinstance(data, str):
             return cls(name=data)
-        return cls(name=str(data.get("name", "")), usage_count=int(data.get("usage_count", 1)), duration=float(data.get("duration", 0.0)))
+        return cls(
+            name=str(data.get("name", "")),
+            usage_count=int(data.get("usage_count", 1)),
+            duration=float(data.get("duration", 0.0)),
+        )
 
 
 @dataclass
@@ -93,7 +103,10 @@ class CameraMemory:
     def from_dict(cls, data: Mapping[str, Any] | str) -> "CameraMemory":
         if isinstance(data, str):
             return cls(shot_type=data)
-        return cls(shot_type=str(data.get("shot_type", data.get("name", ""))), usage_count=int(data.get("usage_count", 1)))
+        return cls(
+            shot_type=str(data.get("shot_type", data.get("name", ""))),
+            usage_count=int(data.get("usage_count", 1)),
+        )
 
 
 @dataclass
@@ -105,7 +118,10 @@ class VocabularyMemory:
     def from_dict(cls, data: Mapping[str, Any] | List[str]) -> "VocabularyMemory":
         if isinstance(data, list):
             return cls(words=[str(item) for item in data])
-        return cls(words=[str(item) for item in _list(data.get("words"))], level=str(data.get("level", "Beginner")))
+        return cls(
+            words=[str(item) for item in _list(data.get("words"))],
+            level=str(data.get("level", "Beginner")),
+        )
 
 
 @dataclass
@@ -125,8 +141,12 @@ class SceneMemory:
         return cls(
             scene_id=str(data.get("scene_id", data.get("id", ""))),
             summary=str(data.get("summary", "")),
-            dialogues=[DialogueMemory.from_dict(item) for item in _list(data.get("dialogues"))],
-            environment=EnvironmentMemory.from_dict(environment) if environment else None,
+            dialogues=[
+                DialogueMemory.from_dict(item) for item in _list(data.get("dialogues"))
+            ],
+            environment=(
+                EnvironmentMemory.from_dict(environment) if environment else None
+            ),
             camera=CameraMemory.from_dict(camera) if camera else None,
             animations=[str(item) for item in _list(data.get("animations"))],
             duration=float(data.get("duration", 0.0)),
@@ -159,12 +179,27 @@ class EpisodeMemory:
             episode_id=str(data.get("episode_id", "")),
             topic=str(data.get("topic", "")),
             date=str(data.get("date", utc_now_iso())),
-            characters=[CharacterMemory.from_dict(item) for item in _list(data.get("characters"))],
-            learning=LearningMemory.from_dict(data.get("learning", {"goals": data.get("learning_goals", [])})),
+            characters=[
+                CharacterMemory.from_dict(item)
+                for item in _list(data.get("characters"))
+            ],
+            learning=LearningMemory.from_dict(
+                data.get("learning", {"goals": data.get("learning_goals", [])})
+            ),
             storyboard_summary=str(data.get("storyboard_summary", "")),
-            vocabulary=VocabularyMemory.from_dict(data.get("vocabulary", data.get("vocabulary_introduced", []))),
-            environments=[EnvironmentMemory.from_dict(item) for item in _list(data.get("environments", data.get("environment_usage")))],
-            cameras=[CameraMemory.from_dict(item) for item in _list(data.get("cameras", data.get("camera_usage")))],
+            vocabulary=VocabularyMemory.from_dict(
+                data.get("vocabulary", data.get("vocabulary_introduced", []))
+            ),
+            environments=[
+                EnvironmentMemory.from_dict(item)
+                for item in _list(
+                    data.get("environments", data.get("environment_usage"))
+                )
+            ],
+            cameras=[
+                CameraMemory.from_dict(item)
+                for item in _list(data.get("cameras", data.get("camera_usage")))
+            ],
             animations_used=[str(item) for item in _list(data.get("animations_used"))],
             duration=float(data.get("duration", 0.0)),
             scenes=[SceneMemory.from_dict(item) for item in _list(data.get("scenes"))],

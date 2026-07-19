@@ -11,6 +11,7 @@ from studio.audio.audio_engine import AudioEngine
 from studio.animation import AnimationEngine
 from studio.director_engine import DirectorEngine
 from studio.progress import ProgressEngine
+from studio.export import MergeEngine
 from studio.prompt_engine import PromptEngine
 from studio.queue_manager import QueueManager, RenderJob as QueueRenderJob
 from studio.scene_composer import SceneComposer
@@ -71,6 +72,8 @@ class StudioPipeline:
         progress_engine: Any = None,
         animation_engine: Any = None,
         animation_enabled: bool = False,
+        export_enabled: bool = False,
+        merge_engine: Any = None,
         runtime_directory: str | Path = "runtime/pipeline",
         dry_run: bool = True,
         mock_mode: bool = True,
@@ -101,6 +104,10 @@ class StudioPipeline:
             output_directory=Path(runtime_directory) / "animation"
         )
         self.animation_enabled = animation_enabled
+        self.export_enabled = export_enabled
+        self.merge_engine = merge_engine or MergeEngine(
+            output_root=Path(runtime_directory) / "output"
+        )
         self.runtime_directory = Path(runtime_directory)
         self.dry_run = dry_run
         self.mock_mode = mock_mode
@@ -124,6 +131,7 @@ class StudioPipeline:
                 "max_scene_retries": self.max_scene_retries,
                 "pipeline_version": PIPELINE_VERSION,
                 "animation_enabled": self.animation_enabled,
+                "export_enabled": self.export_enabled,
             }
         )
         root = (
@@ -191,6 +199,23 @@ class StudioPipeline:
                     if results and len(results) == len(scenes) and not errors
                     else PipelineStatus.PARTIAL if results else PipelineStatus.FAILED
                 )
+                export_manifest_path = None
+                if status == PipelineStatus.COMPLETED and self.export_enabled:
+                    self._stage("merging", manifest, ctx)
+                    export_manifest = self.merge_engine.export_episode(
+                        request.episode_id,
+                        request.title,
+                        scenes=results,
+                        profile=request.metadata.get("export_profile", "youtube"),
+                        language=request.language,
+                    )
+                    export_manifest_path = str(
+                        ctx.runtime_directory.parent
+                        / "output"
+                        / request.episode_id
+                        / "manifest.json"
+                    )
+                    manifest["export"] = export_manifest
                 if status == PipelineStatus.COMPLETED:
                     self.progress_engine.complete_episode(ctx.runtime_directory)
                 elif errors:
@@ -210,6 +235,7 @@ class StudioPipeline:
                     status,
                     results,
                     str(ctx.manifest_path),
+                    export_manifest_path,
                     warnings,
                     errors,
                     list(manifest["completed_stages"]),
@@ -229,6 +255,7 @@ class StudioPipeline:
                     PipelineStatus.FAILED,
                     results,
                     str(ctx.manifest_path),
+                    None,
                     warnings,
                     [err],
                 )
@@ -373,6 +400,16 @@ class StudioPipeline:
                     for s in manifest.get("scene_results", [])
                 ],
                 str(ctx.manifest_path),
+                (
+                    str(
+                        ctx.runtime_directory.parent
+                        / "output"
+                        / request.episode_id
+                        / "manifest.json"
+                    )
+                    if manifest.get("export")
+                    else None
+                ),
                 [PipelineWarning.from_dict(w) for w in manifest.get("warnings", [])],
                 [PipelineErrorInfo.from_dict(e) for e in manifest.get("errors", [])],
                 list(manifest.get("completed_stages", [])),

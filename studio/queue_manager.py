@@ -1,4 +1,5 @@
 """Thread-safe persistent render queue for MinikFistik Studio."""
+
 from __future__ import annotations
 
 import heapq
@@ -25,7 +26,12 @@ class JobStatus(str, Enum):
 
 
 TERMINAL_STATUSES = {JobStatus.COMPLETED, JobStatus.FAILED, JobStatus.CANCELLED}
-RUNNING_STATUSES = {JobStatus.PREPARING, JobStatus.QUEUED, JobStatus.RENDERING, JobStatus.MERGING}
+RUNNING_STATUSES = {
+    JobStatus.PREPARING,
+    JobStatus.QUEUED,
+    JobStatus.RENDERING,
+    JobStatus.MERGING,
+}
 
 
 @dataclass
@@ -69,7 +75,11 @@ class RenderJob:
 class QueueManager:
     """Persistent priority queue with stable ordering and RLock protection."""
 
-    def __init__(self, persistence_path: str | Path = "runtime/queue.json", auto_load: bool = True) -> None:
+    def __init__(
+        self,
+        persistence_path: str | Path = "runtime/queue.json",
+        auto_load: bool = True,
+    ) -> None:
         self.persistence_path = Path(persistence_path)
         self._lock = threading.RLock()
         self._jobs: Dict[str, RenderJob] = {}
@@ -126,7 +136,9 @@ class QueueManager:
             self.save()
             return True
 
-    def update_status(self, job_id: str, status: JobStatus, **fields: Any) -> Optional[RenderJob]:
+    def update_status(
+        self, job_id: str, status: JobStatus, **fields: Any
+    ) -> Optional[RenderJob]:
         with self._lock:
             job = self._jobs.get(job_id)
             if not job:
@@ -146,7 +158,9 @@ class QueueManager:
 
     def list_jobs(self) -> List[RenderJob]:
         with self._lock:
-            return sorted(self._jobs.values(), key=lambda j: self._sequence.get(j.job_id, 0))
+            return sorted(
+                self._jobs.values(), key=lambda j: self._sequence.get(j.job_id, 0)
+            )
 
     def pending_count(self) -> int:
         return self._count(JobStatus.PENDING)
@@ -163,7 +177,11 @@ class QueueManager:
 
     def clear_completed(self) -> int:
         with self._lock:
-            ids = [jid for jid, job in self._jobs.items() if job.status == JobStatus.COMPLETED]
+            ids = [
+                jid
+                for jid, job in self._jobs.items()
+                if job.status == JobStatus.COMPLETED
+            ]
             for jid in ids:
                 self._jobs.pop(jid, None)
                 self._sequence.pop(jid, None)
@@ -178,17 +196,25 @@ class QueueManager:
                 payload = json.loads(self.persistence_path.read_text(encoding="utf-8"))
                 jobs = payload.get("jobs", [])
             except (OSError, json.JSONDecodeError, TypeError):
-                corrupt = self.persistence_path.with_suffix(self.persistence_path.suffix + ".corrupt")
+                corrupt = self.persistence_path.with_suffix(
+                    self.persistence_path.suffix + ".corrupt"
+                )
                 try:
                     os.replace(self.persistence_path, corrupt)
                 except OSError:
                     pass
                 return
-            self._jobs.clear(); self._sequence.clear(); self._heap.clear()
+            self._jobs.clear()
+            self._sequence.clear()
+            self._heap.clear()
             self._next_sequence = int(payload.get("next_sequence", 0))
             for item in jobs:
                 job = RenderJob.from_dict(item["job"] if "job" in item else item)
-                seq = int(item.get("sequence", self._next_sequence)) if isinstance(item, dict) else self._next_sequence
+                seq = (
+                    int(item.get("sequence", self._next_sequence))
+                    if isinstance(item, dict)
+                    else self._next_sequence
+                )
                 if job.status in RUNNING_STATUSES:
                     job.status = JobStatus.PENDING
                     job.started_at = None
@@ -201,13 +227,25 @@ class QueueManager:
     def save(self) -> None:
         with self._lock:
             self.persistence_path.parent.mkdir(parents=True, exist_ok=True)
-            payload = {"next_sequence": self._next_sequence, "jobs": [{"sequence": self._sequence[j.job_id], "job": j.to_dict()} for j in self.list_jobs()]}
-            tmp = self.persistence_path.with_suffix(self.persistence_path.suffix + ".tmp")
-            tmp.write_text(json.dumps(payload, indent=2, sort_keys=True), encoding="utf-8")
+            payload = {
+                "next_sequence": self._next_sequence,
+                "jobs": [
+                    {"sequence": self._sequence[j.job_id], "job": j.to_dict()}
+                    for j in self.list_jobs()
+                ],
+            }
+            tmp = self.persistence_path.with_suffix(
+                self.persistence_path.suffix + ".tmp"
+            )
+            tmp.write_text(
+                json.dumps(payload, indent=2, sort_keys=True), encoding="utf-8"
+            )
             os.replace(tmp, self.persistence_path)
 
     def _push(self, job: RenderJob) -> None:
-        heapq.heappush(self._heap, (-int(job.priority), self._sequence[job.job_id], job.job_id))
+        heapq.heappush(
+            self._heap, (-int(job.priority), self._sequence[job.job_id], job.job_id)
+        )
 
     def _count(self, status: JobStatus) -> int:
         with self._lock:

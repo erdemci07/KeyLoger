@@ -1,10 +1,3 @@
-from pathlib import Path
-import sys
-
-ROOT = Path(__file__).resolve().parents[1]
-if str(ROOT) not in sys.path:
-    sys.path.insert(0, str(ROOT))
-
 import threading
 
 from studio.queue_manager import JobStatus, QueueManager, RenderJob
@@ -53,10 +46,14 @@ def test_persistence_resume_and_corruption(tmp_path):
 
 def test_thread_safety(tmp_path):
     q = QueueManager(tmp_path / "queue.json")
+
     def worker(start):
         for i in range(25):
             q.enqueue(make_job(f"{start}-{i}", i % 3))
+
     threads = [threading.Thread(target=worker, args=(n,)) for n in range(4)]
-    for thread in threads: thread.start()
-    for thread in threads: thread.join()
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join()
     assert q.pending_count() == 100

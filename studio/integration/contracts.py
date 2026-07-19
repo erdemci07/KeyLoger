@@ -25,6 +25,8 @@ class PipelineStatus(str, Enum):
     QUEUED = "queued"
     RENDERING_VIDEO = "rendering_video"
     GENERATING_AUDIO = "generating_audio"
+    ANIMATING = "animating"
+    MERGING = "merging"
     COMPLETED = "completed"
     PARTIAL = "partial"
     FAILED = "failed"
@@ -136,6 +138,7 @@ class PipelineResult:
     status: PipelineStatus
     scene_results: list[ScenePipelineResult] = field(default_factory=list)
     manifest_path: str | None = None
+    export_manifest_path: str | None = None
     warnings: list[PipelineWarning] = field(default_factory=list)
     errors: list[PipelineErrorInfo] = field(default_factory=list)
     completed_stages: list[str] = field(default_factory=list)

@@ -1,4 +1,5 @@
 """Background render scheduler for MinikFistik Studio."""
+
 from __future__ import annotations
 
 import threading
@@ -18,7 +19,14 @@ class RenderScheduler:
 
     BACKOFF_SECONDS = (5, 15, 30)
 
-    def __init__(self, queue_manager: QueueManager, workflow_engine: Any, progress_engine: Any, asset_manager: Any, idle_sleep: float = 1.0) -> None:
+    def __init__(
+        self,
+        queue_manager: QueueManager,
+        workflow_engine: Any,
+        progress_engine: Any,
+        asset_manager: Any,
+        idle_sleep: float = 1.0,
+    ) -> None:
         self.queue_manager = queue_manager
         self.workflow_engine = workflow_engine
         self.progress_engine = progress_engine
@@ -35,7 +43,9 @@ class RenderScheduler:
             if self._worker and self._worker.is_alive():
                 return
             self._stop_event.clear()
-            self._worker = threading.Thread(target=self.run_forever, name="RenderScheduler", daemon=True)
+            self._worker = threading.Thread(
+                target=self.run_forever, name="RenderScheduler", daemon=True
+            )
             self._worker.start()
 
     def stop(self, timeout: Optional[float] = None) -> None:
@@ -62,9 +72,13 @@ class RenderScheduler:
 
     def metrics(self) -> Dict[str, Any]:
         jobs = self.queue_manager.list_jobs()
-        avg_duration = sum(self._durations) / len(self._durations) if self._durations else 0.0
+        avg_duration = (
+            sum(self._durations) / len(self._durations) if self._durations else 0.0
+        )
         avg_retry = sum(j.retry_count for j in jobs) / len(jobs) if jobs else 0.0
-        queue_size = self.queue_manager.pending_count() + self.queue_manager.running_count()
+        queue_size = (
+            self.queue_manager.pending_count() + self.queue_manager.running_count()
+        )
         eta = queue_size * avg_duration if avg_duration else None
         return {
             "current_render": self._current_job_id,
@@ -83,7 +97,9 @@ class RenderScheduler:
                 return
             started = time.time()
             self._current_job_id = job.job_id
-            self.queue_manager.update_status(job.job_id, JobStatus.PREPARING, started_at=started, error_message=None)
+            self.queue_manager.update_status(
+                job.job_id, JobStatus.PREPARING, started_at=started, error_message=None
+            )
             self._notify("job_started", job)
             try:
                 output = self._submit(job)
@@ -98,10 +114,17 @@ class RenderScheduler:
                 if latest and latest.status == JobStatus.CANCELLED:
                     self._notify("job_cancelled", job)
                     return
-                self.queue_manager.update_status(job.job_id, JobStatus.COMPLETED, output_path=stored, finished_at=finished)
+                self.queue_manager.update_status(
+                    job.job_id,
+                    JobStatus.COMPLETED,
+                    output_path=stored,
+                    finished_at=finished,
+                )
                 self._notify("job_completed", job, output_path=stored)
                 return
-            except Exception as exc:  # scheduler intentionally classifies engine exceptions centrally
+            except (
+                Exception
+            ) as exc:  # scheduler intentionally classifies engine exceptions centrally
                 transient = self._is_transient(exc)
                 invalid = self._is_invalid_workflow(exc)
                 if invalid or not transient or job.retry_count >= 3 or self.queue_manager.get(job.job_id).status == JobStatus.CANCELLED:  # type: ignore[union-attr]
@@ -110,7 +133,12 @@ class RenderScheduler:
                     return
                 delay = self.BACKOFF_SECONDS[job.retry_count]
                 job.retry_count += 1
-                self.queue_manager.update_status(job.job_id, JobStatus.PENDING, retry_count=job.retry_count, error_message=str(exc))
+                self.queue_manager.update_status(
+                    job.job_id,
+                    JobStatus.PENDING,
+                    retry_count=job.retry_count,
+                    error_message=str(exc),
+                )
                 self._notify("job_retry", job, error_message=str(exc), retry_in=delay)
                 self._sleep_backoff(delay)
             finally:
@@ -132,7 +160,11 @@ class RenderScheduler:
             return str(self.asset_manager.store_render_output(job, output))
         if hasattr(self.asset_manager, "store_output"):
             return str(self.asset_manager.store_output(job, output))
-        return str(output) if output is not None else str(Path("runtime") / "outputs" / job.job_id)
+        return (
+            str(output)
+            if output is not None
+            else str(Path("runtime") / "outputs" / job.job_id)
+        )
 
     def _notify(self, event: str, job: RenderJob, **data: Any) -> None:
         if hasattr(self.progress_engine, "update"):
@@ -147,9 +179,25 @@ class RenderScheduler:
     def _is_invalid_workflow(exc: Exception) -> bool:
         name = exc.__class__.__name__.lower()
         message = str(exc).lower()
-        return isinstance(exc, InvalidWorkflowError) or "invalid workflow" in message or "workflow validation" in message or "invalidworkflow" in name
+        return (
+            isinstance(exc, InvalidWorkflowError)
+            or "invalid workflow" in message
+            or "workflow validation" in message
+            or "invalidworkflow" in name
+        )
 
     def _is_transient(self, exc: Exception) -> bool:
         message = str(exc).lower()
         name = exc.__class__.__name__.lower()
-        return any(token in message or token in name for token in ("timeout", "temporary", "transient", "connection", "rate", "busy", "unavailable"))
+        return any(
+            token in message or token in name
+            for token in (
+                "timeout",
+                "temporary",
+                "transient",
+                "connection",
+                "rate",
+                "busy",
+                "unavailable",
+            )
+        )

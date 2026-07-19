@@ -52,7 +52,6 @@ def format_duration(seconds: float | int | None) -> str:
     return " ".join(parts)
 
 
-
 def format_eta(seconds: float | int | None) -> str:
     """Format an ETA value or return a calculating placeholder."""
     return format_duration(seconds)
@@ -134,7 +133,9 @@ class ProgressEngine:
             self._scene_started_monotonic[scene] = time.monotonic()
             self._touch_locked()
 
-    def update_scene_progress(self, percent: float | int, message: str | None = None) -> None:
+    def update_scene_progress(
+        self, percent: float | int, message: str | None = None
+    ) -> None:
         """Update progress for the current scene."""
         with self._lock:
             self._state.scene_percent = _clamp_percent(percent)
@@ -142,7 +143,9 @@ class ProgressEngine:
                 self._state.message = message
             self._touch_locked()
 
-    def complete_scene(self, scene_number: int, duration_seconds: float | int | None = None) -> None:
+    def complete_scene(
+        self, scene_number: int, duration_seconds: float | int | None = None
+    ) -> None:
         """Mark a scene as completed and record its duration."""
         with self._lock:
             scene = int(scene_number)
@@ -253,7 +256,9 @@ class ProgressEngine:
 
     def _recalculate_locked(self) -> None:
         if self._started_monotonic is not None:
-            self._state.elapsed_seconds = max(0, int(time.monotonic() - self._started_monotonic))
+            self._state.elapsed_seconds = max(
+                0, int(time.monotonic() - self._started_monotonic)
+            )
         total = max(0, self._state.total_scenes)
         if total:
             fractional = self._state.completed_scenes
@@ -264,12 +269,20 @@ class ProgressEngine:
         else:
             self._state.overall_percent = 100.0 if self._state.is_completed else 0.0
         self._state.scene_percent = _clamp_percent(self._state.scene_percent)
-        self._state.completed_scenes = len(self._completed_scene_numbers) or self._state.completed_scenes
-        self._state.failed_scenes = len(self._failed_scene_numbers) or self._state.failed_scenes
+        self._state.completed_scenes = (
+            len(self._completed_scene_numbers) or self._state.completed_scenes
+        )
+        self._state.failed_scenes = (
+            len(self._failed_scene_numbers) or self._state.failed_scenes
+        )
         if self._scene_durations and total:
-            remaining = max(0, total - self._state.completed_scenes - self._state.failed_scenes)
+            remaining = max(
+                0, total - self._state.completed_scenes - self._state.failed_scenes
+            )
             avg = sum(self._scene_durations) / len(self._scene_durations)
-            self._state.estimated_remaining_seconds = max(0, int(round(avg * remaining)))
+            self._state.estimated_remaining_seconds = max(
+                0, int(round(avg * remaining))
+            )
         elif not self._state.is_completed:
             self._state.estimated_remaining_seconds = None
 
@@ -279,7 +292,9 @@ class ProgressEngine:
         data["eta_text"] = format_eta(self._state.estimated_remaining_seconds)
         data["output_path"] = self._output_path
         fd, tmp_name = tempfile.mkstemp(
-            prefix=f".{self.progress_path.name}.", suffix=".tmp", dir=self.progress_path.parent
+            prefix=f".{self.progress_path.name}.",
+            suffix=".tmp",
+            dir=self.progress_path.parent,
         )
         try:
             with os.fdopen(fd, "w", encoding="utf-8") as tmp_file:

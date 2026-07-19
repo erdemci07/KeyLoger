@@ -4,7 +4,6 @@ import pytest
 
 from studio.director_engine import DirectorEngine, DirectorPlan
 
-
 STORYBOARD = {
     "scenes": [
         {

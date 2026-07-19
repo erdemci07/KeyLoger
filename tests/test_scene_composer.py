@@ -11,7 +11,11 @@ def sample_scene():
         "characters": ["Ada", "Mert"],
         "dialogues": [
             {"speaker": "Ada", "text": "We made it to the market", "emotion": "happy"},
-            {"speaker": "Mert", "text": "Let's find the glowing pistachio", "emotion": "curious"},
+            {
+                "speaker": "Mert",
+                "text": "Let's find the glowing pistachio",
+                "emotion": "curious",
+            },
         ],
         "background": "market_square.png",
         "ambience": "busy_market",
@@ -21,7 +25,10 @@ def sample_scene():
 def sample_plan():
     return {
         "camera": {"shot": "wide", "movement": "tracking", "focus": "Ada", "zoom": 1.1},
-        "placements": {"Ada": {"position": [0.35, 0.7], "scale": 1.0}, "Mert": {"position": [0.65, 0.7], "facing": "left"}},
+        "placements": {
+            "Ada": {"position": [0.35, 0.7], "scale": 1.0},
+            "Mert": {"position": [0.65, 0.7], "facing": "left"},
+        },
         "render": {"resolution": [1280, 720], "fps": 30},
         "audio": {"music_layer": "adventure_light", "pause_timing": [1.2]},
     }
@@ -38,7 +45,14 @@ def test_scene_composition():
 
 def test_validation_rejects_bad_render_settings():
     package = SceneComposer().compose_scene("ep-1", 1, sample_scene(), sample_plan())
-    bad = package.__class__(**{**package.__dict__, "render": package.render.__class__((0, 720), 30, package.render.duration, {})})
+    bad = package.__class__(
+        **{
+            **package.__dict__,
+            "render": package.render.__class__(
+                (0, 720), 30, package.render.duration, {}
+            ),
+        }
+    )
     with pytest.raises(ValueError, match="Render settings"):
         SceneComposer().validate_scene(bad)
 
@@ -80,6 +94,13 @@ def test_json_round_trip():
 def test_thread_safety():
     composer = SceneComposer()
     with ThreadPoolExecutor(max_workers=8) as pool:
-        packages = list(pool.map(lambda i: composer.compose_scene("ep-1", i, sample_scene(), sample_plan()), range(1, 17)))
+        packages = list(
+            pool.map(
+                lambda i: composer.compose_scene(
+                    "ep-1", i, sample_scene(), sample_plan()
+                ),
+                range(1, 17),
+            )
+        )
     assert [p.scene_number for p in packages] == list(range(1, 17))
     assert all(p.camera.shot == "wide" for p in packages)

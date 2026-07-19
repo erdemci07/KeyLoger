@@ -15,7 +15,9 @@ from studio.memory.memory_store import MemoryStore
 class MemoryEngine:
     """Maintains educational continuity between completed episodes."""
 
-    def __init__(self, root: str | Path = "memory", backup_root: str | Path = "memory_backup") -> None:
+    def __init__(
+        self, root: str | Path = "memory", backup_root: str | Path = "memory_backup"
+    ) -> None:
         self._lock = threading.RLock()
         self.store = MemoryStore(root=root, backup_root=backup_root)
         self.graph = KnowledgeGraph()
@@ -41,14 +43,23 @@ class MemoryEngine:
 
     def load_recent(self, limit: int = 5) -> List[EpisodeMemory]:
         with self._lock:
-            episodes = [self.load_episode(episode_id) for episode_id in self.store.list_episode_ids()]
+            episodes = [
+                self.load_episode(episode_id)
+                for episode_id in self.store.list_episode_ids()
+            ]
             existing = [episode for episode in episodes if episode is not None]
-            return sorted(existing, key=lambda episode: episode.date, reverse=True)[:limit]
+            return sorted(existing, key=lambda episode: episode.date, reverse=True)[
+                :limit
+            ]
 
-    def find_similar_topics(self, topic: str, threshold: float = 0.2) -> List[Dict[str, Any]]:
+    def find_similar_topics(
+        self, topic: str, threshold: float = 0.2
+    ) -> List[Dict[str, Any]]:
         with self._lock:
             episodes = self.load_recent(limit=10_000)
-            matches = self.graph.similar_topics(topic, [episode.topic for episode in episodes], threshold)
+            matches = self.graph.similar_topics(
+                topic, [episode.topic for episode in episodes], threshold
+            )
             return [{"topic": match, "score": score} for match, score in matches]
 
     def find_repeated_dialogues(self) -> List[str]:
@@ -64,12 +75,22 @@ class MemoryEngine:
         with self._lock:
             episodes = self.load_recent(limit=10_000)
             levels = Counter(episode.learning.level for episode in episodes)
-            goals = Counter(goal for episode in episodes for goal in episode.learning.goals)
-            return {"levels": dict(levels), "goals": dict(goals), "episode_count": len(episodes)}
+            goals = Counter(
+                goal for episode in episodes for goal in episode.learning.goals
+            )
+            return {
+                "levels": dict(levels),
+                "goals": dict(goals),
+                "episode_count": len(episodes),
+            }
 
     def find_known_vocabulary(self) -> List[str]:
         with self._lock:
-            words = {word.lower() for episode in self.load_recent(limit=10_000) for word in episode.vocabulary.words}
+            words = {
+                word.lower()
+                for episode in self.load_recent(limit=10_000)
+                for word in episode.vocabulary.words
+            }
             return sorted(words)
 
     def statistics(self) -> Dict[str, Any]:
@@ -86,7 +107,13 @@ class MemoryEngine:
             self._write_statistics()
 
     def _episodes(self) -> List[EpisodeMemory]:
-        return [episode for episode in (self.load_episode(eid) for eid in self.store.list_episode_ids()) if episode]
+        return [
+            episode
+            for episode in (
+                self.load_episode(eid) for eid in self.store.list_episode_ids()
+            )
+            if episode
+        ]
 
     def _dialogues(self) -> List[DialogueMemory]:
         dialogues: List[DialogueMemory] = []
@@ -96,10 +123,20 @@ class MemoryEngine:
         return dialogues
 
     def _environment_counter(self) -> Counter[str]:
-        return Counter(env.name for episode in self._episodes() for env in episode.environments if env.name)
+        return Counter(
+            env.name
+            for episode in self._episodes()
+            for env in episode.environments
+            if env.name
+        )
 
     def _camera_counter(self) -> Counter[str]:
-        return Counter(cam.shot_type for episode in self._episodes() for cam in episode.cameras if cam.shot_type)
+        return Counter(
+            cam.shot_type
+            for episode in self._episodes()
+            for cam in episode.cameras
+            if cam.shot_type
+        )
 
     @staticmethod
     def _repeated_counter(counter: Counter[str]) -> List[str]:
@@ -110,11 +147,24 @@ class MemoryEngine:
         topics = Counter(episode.topic for episode in episodes if episode.topic)
         goals = Counter(goal for episode in episodes for goal in episode.learning.goals)
         environments = self._environment_counter()
-        characters = Counter(char.name for episode in episodes for char in episode.characters if char.name)
+        characters = Counter(
+            char.name
+            for episode in episodes
+            for char in episode.characters
+            if char.name
+        )
         cameras = self._camera_counter()
-        dialogues = [self.graph.normalize(dialogue.text) for dialogue in self._dialogues() if dialogue.text]
-        repeated_dialogues = sum(count for count in Counter(dialogues).values() if count > 1)
-        total_scene_duration = sum(scene.duration for episode in episodes for scene in episode.scenes)
+        dialogues = [
+            self.graph.normalize(dialogue.text)
+            for dialogue in self._dialogues()
+            if dialogue.text
+        ]
+        repeated_dialogues = sum(
+            count for count in Counter(dialogues).values() if count > 1
+        )
+        total_scene_duration = sum(
+            scene.duration for episode in episodes for scene in episode.scenes
+        )
         total_scenes = sum(len(episode.scenes) for episode in episodes)
         return StatisticsMemory(
             topic_frequency=dict(topics),
@@ -122,14 +172,26 @@ class MemoryEngine:
             environment_frequency=dict(environments),
             character_frequency=dict(characters),
             camera_frequency=dict(cameras),
-            dialogue_repetition_percent=(repeated_dialogues / len(dialogues) * 100.0) if dialogues else 0.0,
+            dialogue_repetition_percent=(
+                (repeated_dialogues / len(dialogues) * 100.0) if dialogues else 0.0
+            ),
             vocabulary_growth=len(self.find_known_vocabulary()),
-            average_episode_duration=(sum(ep.duration for ep in episodes) / len(episodes)) if episodes else 0.0,
-            average_scene_duration=(total_scene_duration / total_scenes) if total_scenes else 0.0,
-            most_used_environment=environments.most_common(1)[0][0] if environments else None,
+            average_episode_duration=(
+                (sum(ep.duration for ep in episodes) / len(episodes))
+                if episodes
+                else 0.0
+            ),
+            average_scene_duration=(
+                (total_scene_duration / total_scenes) if total_scenes else 0.0
+            ),
+            most_used_environment=(
+                environments.most_common(1)[0][0] if environments else None
+            ),
             most_used_character=characters.most_common(1)[0][0] if characters else None,
             most_used_camera=cameras.most_common(1)[0][0] if cameras else None,
-            least_used_topic=min(topics.items(), key=lambda item: item[1])[0] if topics else None,
+            least_used_topic=(
+                min(topics.items(), key=lambda item: item[1])[0] if topics else None
+            ),
             episode_count=len(episodes),
         )
 

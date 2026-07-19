@@ -12,7 +12,9 @@ from typing import Any, Dict, List, Optional, Tuple
 class MemoryStore:
     """Thread-safe JSON store with mtime-aware episode caching."""
 
-    def __init__(self, root: str | Path = "memory", backup_root: str | Path = "memory_backup") -> None:
+    def __init__(
+        self, root: str | Path = "memory", backup_root: str | Path = "memory_backup"
+    ) -> None:
         self.root = Path(root)
         self.backup_root = Path(backup_root)
         self.episodes_dir = self.root / "episodes"
@@ -46,7 +48,11 @@ class MemoryStore:
         path = self.episode_path(episode_id)
         self.write_json(path, data)
         with self._lock:
-            self._cache[episode_id] = (path.stat().st_mtime_ns, path.stat().st_size, data)
+            self._cache[episode_id] = (
+                path.stat().st_mtime_ns,
+                path.stat().st_size,
+                data,
+            )
 
     def load_episode(self, episode_id: str) -> Optional[Dict[str, Any]]:
         path = self.episode_path(episode_id)
