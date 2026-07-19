@@ -1,0 +1,10 @@
+{
+  "name": "Bulut Dede",
+  "id": "bulut_dede",
+  "age": "70",
+  "gender": "elder",
+  "role": "support",
+  "description": "Kind wise grandfather storyteller.",
+  "default_expression": "gentle smile",
+  "default_pose": "standing"
+}

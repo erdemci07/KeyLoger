@@ -1,0 +1,6 @@
+{
+  "engine": "kokoro",
+  "voice": "child_tr",
+  "speed": 1.0,
+  "pitch": 1.0
+}
