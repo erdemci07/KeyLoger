@@ -11,12 +11,21 @@ from dataclasses import dataclass
 import html
 import json
 import os
+from pathlib import Path
+import shutil
 import threading
 from typing import Any
+import uuid
 
 from studio.integration.contracts import EpisodeRequest
 from studio.production import ProductionController, ProductionMode, ProductionOptions
 from studio.progress import ProgressEngine, format_eta
+from studio.workflow import (
+    ComfyWorkflow,
+    DEFAULT_NEGATIVE_PROMPT,
+    WorkflowError,
+    WorkflowRequest,
+)
 
 CHECKING = "Kontrol ediliyor"
 DEFAULT_PAGE = "Video Oluştur"
@@ -46,7 +55,7 @@ MOBILE_NAV_ITEMS = (
 WIZARD_STEPS = (
     "Video Bilgileri",
     "Karakter ve Ortam",
-    "Ses ve Anlatım",
+    "Görsel ve Hareket",
     "Video Ayarları",
     "Kontrol ve Üretim",
 )
@@ -56,7 +65,7 @@ PIPELINE_STAGES = (
     ("storyboarding", "Hikâye"),
     ("directing", "Yönetmenlik"),
     ("composing", "Sahne Tasarımı"),
-    ("prompting", "Prompt Hazırlama"),
+    ("prompting", "İçerik Hazırlama"),
     ("rendering_video", "Video"),
     ("generating_audio", "Ses"),
     ("animating", "Animasyon"),
@@ -68,6 +77,7 @@ STATUS_TR = {
     "waiting": "Bekliyor",
     "created": "Bekliyor",
     "pending": "Bekliyor",
+    "queued": "Sırada",
     "running": "Hazırlanıyor",
     "completed": "Tamamlandı",
     "failed": "Başarısız",
@@ -162,10 +172,24 @@ class StudioUIV2:
         self,
         controller: ProductionController | None = None,
         progress_engine: ProgressEngine | None = None,
+        workflow: ComfyWorkflow | None = None,
     ) -> None:
         self.controller = controller or ProductionController()
         self.progress_engine = progress_engine or ProgressEngine()
         self.current_options = ProductionOptions(mode=ProductionMode.DRY_RUN)
+        self.workflow = workflow
+        self.runtime_directory = Path(
+            getattr(self.controller, "runtime_directory", "runtime")
+        )
+        self.inputs_directory = self.runtime_directory / "inputs"
+        self.outputs_directory = self.runtime_directory / "outputs"
+        self.manifests_directory = self.runtime_directory / "manifests"
+        for directory in (
+            self.inputs_directory,
+            self.outputs_directory,
+            self.manifests_directory,
+        ):
+            directory.mkdir(parents=True, exist_ok=True)
         self._events: list[dict[str, Any]] = []
         self._event_lock = threading.RLock()
         self.controller.register_callback(self._record_event)
@@ -180,16 +204,14 @@ class StudioUIV2:
         self,
         title: str,
         topic: str,
-        age_range: str,
-        duration_label: str | int | float,
-        language: str,
+        image_file: Any,
         characters: str,
         environment: str,
-        learning_goals: str,
         style_preset: str,
-        voice_preset: str,
-        animation_preset: str,
+        movement_description: str,
+        duration_label: str | int | float,
         export_profile: str,
+        quality_preset: str = "Hızlı Test",
         advanced_settings: str = "{}",
     ) -> EpisodeRequest:
         title = title.strip()
@@ -201,26 +223,47 @@ class StudioUIV2:
             raise ValueError("Lütfen video konusunu yazın.")
         if not character_list:
             raise ValueError("En az bir karakter seçin.")
-        duration_minutes = _duration_minutes(duration_label)
+        managed_image = self.prepare_input_image(image_file)
+        advanced = _json_object(advanced_settings)
+        duration_seconds = _duration_seconds(duration_label, quality_preset)
+        fps = int(advanced.get("fps", 16))
+        width = int(advanced.get("width", 640))
+        height = int(advanced.get("height", 640))
+        seed = int(advanced.get("seed", 1))
+        style_value = _choice_value(STYLE_OPTIONS, style_preset)
+        positive_prompt = build_positive_prompt(
+            topic, character_list, environment, movement_description, style_preset
+        )
+        negative_prompt = str(
+            advanced.get("negative_prompt") or DEFAULT_NEGATIVE_PROMPT
+        )
+        prefix = safe_filename_prefix(title)
         metadata = {
-            "duration_minutes": duration_minutes,
+            "input_image_path": str(managed_image),
+            "positive_prompt": positive_prompt,
+            "negative_prompt": negative_prompt,
+            "duration_seconds": duration_seconds,
+            "fps": fps,
+            "width": width,
+            "height": height,
+            "seed": seed,
+            "filename_prefix": prefix,
+            "quality_preset": quality_preset,
             "duration_label": str(duration_label),
             "characters": character_list,
             "environment": environment.strip() or "Renkli bahçe",
-            "learning_goals": _split_lines(learning_goals),
-            "style_preset": _choice_value(STYLE_OPTIONS, style_preset),
-            "voice_preset": _choice_value(VOICE_OPTIONS, voice_preset),
-            "animation_preset": _choice_value(ANIMATION_OPTIONS, animation_preset),
+            "movement_description": movement_description.strip(),
+            "style_preset": style_value,
             "export_profile": _choice_value(EXPORT_OPTIONS, export_profile),
-            "advanced_settings": _json_object(advanced_settings),
+            "advanced_settings": advanced,
         }
-        scene_count = max(1, min(24, round(duration_minutes * 2)))
+        scene_count = 1
         return EpisodeRequest(
             episode_id="",
             title=title,
             topic=topic,
-            target_age=age_range.replace("yaş", "").strip() or "4–6",
-            language=_language_code(language),
+            target_age="4–6",
+            language="tr",
             scene_count=scene_count,
             metadata=metadata,
         )
@@ -255,15 +298,47 @@ class StudioUIV2:
                 mode=ProductionMode(mode), animation_enabled=True
             )
             request = self.build_episode_request(*args)
+            if self.current_options.mode == ProductionMode.PRODUCTION:
+                return self.run_wan22_production(request)
             result = self.controller.produce_episode(request, self.current_options)
             return result.episode_id, render_production_result(result.to_dict())
         except Exception as exc:
             return "", friendly_error("Video üretimi başlatılamadı", exc)
 
+    def run_wan22_production(self, request: EpisodeRequest) -> tuple[str, str]:
+        episode_id = self.controller.create_episode(request, self.current_options)
+        metadata = dict(request.metadata)
+        metadata["filename_prefix"] = (
+            f"{metadata.get('filename_prefix', 'video')}_{episode_id}"
+        )
+        workflow = self.workflow or ComfyWorkflow(
+            runtime_directory=self.runtime_directory
+        )
+        result = workflow.run(
+            WorkflowRequest(
+                prompt=metadata["positive_prompt"],
+                image_path=Path(metadata["input_image_path"]),
+                duration_seconds=int(metadata["duration_seconds"]),
+                metadata=metadata,
+            )
+        )
+        if result.output_path is None or not Path(result.output_path).exists():
+            raise WorkflowError("Oluşan video dosyası bulunamadı.")
+        return episode_id, render_wan_success(episode_id, Path(result.output_path))
+
+    def prepare_input_image(self, image_file: Any) -> Path:
+        source = _extract_upload_path(image_file)
+        if source is None:
+            raise ValueError("Başlangıç görseli zorunludur.")
+        return prepare_uploaded_image(source, self.inputs_directory)
+
     def dashboard_model(self) -> dict[str, Any]:
         episodes = self.controller.list_episodes()
         manifests = [self._safe_manifest(eid) for eid in episodes[-8:]]
         health = self.controller.health_check()
+        if self.workflow is not None and hasattr(self.workflow, "health_check"):
+            health = dict(health)
+            health["comfyui"] = self.workflow.health_check()
         return {
             "episodes": manifests,
             "health": health,
@@ -303,6 +378,8 @@ class StudioUIV2:
             "failed_scenes": snapshot.get("failed_scenes", 0),
             "queued_scenes": max(0, int(total or 0) - int(completed or 0)),
             "running_workers": 1 if manifest.get("status") == "running" else 0,
+            "started_at": manifest.get("started_at") or CHECKING,
+            "output_path": _first_output_path(manifest) or CHECKING,
             "status": translate_status(
                 manifest.get("status")
                 or ("running" if snapshot.get("is_running") else "waiting")
@@ -407,22 +484,10 @@ class StudioUIV2:
                 elem_id="video-title",
             )
             topic = gr.Textbox(
-                label="Video konusu",
+                label="Videonun konusu",
                 lines=3,
-                placeholder="Videoda ne anlatılmasını istediğini birkaç cümleyle yaz.",
+                placeholder="Videoda ne olmasını istediğini günlük bir dille yaz.",
                 info="MinikFıstık Studio bu açıklamadan hikâye oluşturur.",
-            )
-            age = gr.Dropdown(
-                list(AGE_OPTIONS),
-                value="4–6 yaş",
-                label="Hedef yaş grubu",
-                info="Videonun anlatım dilini çocuğun yaşına göre ayarlar.",
-            )
-            duration = gr.Dropdown(
-                list(DURATION_OPTIONS),
-                value="Normal video — yaklaşık 1 dakika",
-                label="Süre",
-                info="Başlangıç için kısa video ya da normal video önerilir.",
             )
         with gr.Group(elem_classes="wizard-card mobile-step"):
             gr.HTML(render_wizard_progress(2))
@@ -437,45 +502,45 @@ class StudioUIV2:
                 label="Ortam",
                 info="Hikâyenin geçeceği yeri seç.",
             )
-            goals = gr.Textbox(
-                label="Öğrenme hedefi",
-                lines=2,
-                placeholder="Örn. Üç ana rengi tanısın.",
-                info="İstersen boş bırakabilirsin.",
-            )
-        with gr.Group(elem_classes="wizard-card mobile-step"):
-            gr.HTML(render_wizard_progress(3))
-            language = gr.Dropdown(
-                ["Türkçe", "İngilizce"],
-                value="Türkçe",
-                label="Dil",
-                info="Varsayılan dil Türkçe'dir.",
-            )
-            voice = gr.Dropdown(
-                list(VOICE_OPTIONS),
-                value="Sıcak anlatıcı",
-                label="Ses tarzı",
-                info="Anlatıcının duygusunu seç.",
-            )
-        with gr.Group(elem_classes="wizard-card mobile-step"):
-            gr.HTML(render_wizard_progress(4))
             style = gr.Dropdown(
                 list(STYLE_OPTIONS),
                 value="Masal kitabı",
                 label="Görsel tarz",
                 info="Teknik model seçmene gerek yok; sadece görünümü seç.",
             )
-            animation = gr.Dropdown(
-                list(ANIMATION_OPTIONS),
-                value="Yumuşak hareketler",
-                label="Hareket tarzı",
-                info="Karakterlerin ne kadar hareketli olacağını belirler.",
+        with gr.Group(elem_classes="wizard-card mobile-step"):
+            gr.HTML(render_wizard_progress(3))
+            image_file = gr.File(
+                label="Başlangıç görseli",
+                file_types=[".png", ".jpg", ".jpeg", ".webp"],
+                type="filepath",
+            )
+            gr.Markdown("Bu görsel videonun ilk karesi olarak kullanılacak.")
+            movement = gr.Textbox(
+                label="Hareket açıklaması",
+                lines=3,
+                placeholder="Karakterin hareketini birkaç cümleyle tarif et.",
+                info="Örn. Minik Fıstık kameraya el sallasın ve bahçede yürüsün.",
+            )
+        with gr.Group(elem_classes="wizard-card mobile-step"):
+            gr.HTML(render_wizard_progress(4))
+            duration = gr.Dropdown(
+                list(DURATION_OPTIONS),
+                value="Kısa test — yaklaşık 5 saniye",
+                label="Video süresi",
+                info="Wan 2.2 için hızlı test kısa üretim yapar.",
             )
             export = gr.Dropdown(
                 list(EXPORT_OPTIONS),
                 value="YouTube yatay video",
-                label="Video formatı",
+                label="Video biçimi",
                 info="Videoyu nerede kullanacağını seç.",
+            )
+            quality = gr.Dropdown(
+                ["Hızlı Test", "Kaliteli Video"],
+                value="Hızlı Test",
+                label="Üretim kalitesi",
+                info="Hızlı Test kısa doğrulama, Kaliteli Video daha ayrıntılı üretim içindir.",
             )
         with gr.Accordion("Gelişmiş Ayarlar", open=False):
             gr.Markdown("Bu alan normal video üretimi için gerekli değildir.")
@@ -484,16 +549,14 @@ class StudioUIV2:
         return [
             title,
             topic,
-            age,
-            duration,
-            language,
+            image_file,
             characters,
             environment,
-            goals,
             style,
-            voice,
-            animation,
+            movement,
+            duration,
             export,
+            quality,
             advanced,
         ]
 
@@ -519,6 +582,112 @@ def _language_code(value: str) -> str:
         "tr"
         if value.strip().lower() in {"türkçe", "turkce", "tr"}
         else value.strip() or "tr"
+    )
+
+
+def _duration_seconds(
+    value: str | int | float, quality_preset: str = "Hızlı Test"
+) -> int:
+    if isinstance(value, (int, float)):
+        return max(1, int(float(value)))
+    mapping = {
+        "Kısa test — yaklaşık 5 saniye": 5,
+        "Kısa video — yaklaşık 30 saniye": 30,
+        "Normal video — yaklaşık 1 dakika": 60,
+        "Bölüm — yaklaşık 3 dakika": 180,
+        "Uzun bölüm — yaklaşık 5 dakika": 300,
+    }
+    if value in mapping:
+        return mapping[value]
+    return 5 if quality_preset == "Hızlı Test" else 30
+
+
+def build_positive_prompt(
+    topic: str,
+    characters: list[str],
+    environment: str,
+    movement_description: str,
+    style_label: str,
+) -> str:
+    parts = [
+        "children-friendly animated video",
+        f"topic: {topic.strip()}",
+        f"characters: {', '.join(characters)}",
+        f"environment: {environment.strip() or 'Renkli bahçe'}",
+        f"movement: {movement_description.strip() or 'gentle smiling movement'}",
+        f"visual style: {style_label}",
+        "warm, safe, colorful, educational",
+    ]
+    return ", ".join(part for part in parts if part)
+
+
+def safe_filename_prefix(title: str) -> str:
+    cleaned = "".join(ch.lower() if ch.isalnum() else "_" for ch in title).strip("_")
+    while "__" in cleaned:
+        cleaned = cleaned.replace("__", "_")
+    return f"minikfistik_{cleaned or 'video'}"[:80]
+
+
+def _extract_upload_path(image_file: Any) -> Path | None:
+    if image_file is None:
+        return None
+    if isinstance(image_file, (str, Path)):
+        return Path(image_file)
+    name = getattr(image_file, "name", None) or getattr(image_file, "path", None)
+    if name:
+        return Path(str(name))
+    if isinstance(image_file, dict):
+        for key in ("path", "name", "orig_name"):
+            if image_file.get(key):
+                return Path(str(image_file[key]))
+    return None
+
+
+def prepare_uploaded_image(source: Path, inputs_directory: Path) -> Path:
+    if not source.exists():
+        raise ValueError("Başlangıç görseli bulunamadı.")
+    suffix = source.suffix.lower()
+    if suffix not in {".png", ".jpg", ".jpeg", ".webp"}:
+        raise ValueError("Başlangıç görseli PNG, JPG, JPEG veya WEBP olmalıdır.")
+    if not _looks_like_image(source):
+        raise ValueError("Başlangıç görseli okunabilir bir görsel dosyası olmalıdır.")
+    inputs_directory.mkdir(parents=True, exist_ok=True)
+    destination = inputs_directory / f"{uuid.uuid4().hex}{suffix}"
+    shutil.copy2(source, destination)
+    return destination
+
+
+def _looks_like_image(path: Path) -> bool:
+    header = path.read_bytes()[:16]
+    return (
+        header.startswith(b"\x89PNG\r\n\x1a\n")
+        or header.startswith(b"\xff\xd8\xff")
+        or header.startswith(b"RIFF")
+        and header[8:12] == b"WEBP"
+    )
+
+
+def _first_output_path(manifest: dict[str, Any]) -> str | None:
+    for value in manifest.get("export_outputs", {}).values():
+        if value:
+            return str(value)
+    for state in manifest.get("scene_states", {}).values():
+        outputs = state.get("outputs", {}) if isinstance(state, dict) else {}
+        for value in outputs.values():
+            if value:
+                return str(value)
+    return None
+
+
+def render_wan_success(episode_id: str, output_path: Path) -> str:
+    escaped_path = html.escape(str(output_path))
+    return (
+        friendly_dialog(
+            "Videon hazır", f"Video kimliği: {html.escape(episode_id)}", "success"
+        )
+        + f'<video controls src="{escaped_path}" class="video-preview"></video>'
+        + '<div class="result-actions"><button>Videoyu İzle</button><button>Dosyayı Aç</button><button>Yeni Video Oluştur</button></div>'
+        + f'<p class="file-path">Dosya yolu: {escaped_path}</p>'
     )
 
 
@@ -548,11 +717,19 @@ def health_summary(health: dict[str, Any]) -> dict[str, str]:
     if not health:
         return {"system": CHECKING, "gpu": CHECKING, "provider": CHECKING}
     system = "Sistem hazır" if health.get("ok") else "Bağlantı kontrol ediliyor"
+    comfy = health.get("comfyui") or {}
     providers = health.get("selected_providers") or {}
-    provider = (
-        "ComfyUI bağlı" if providers.get("comfyui") else "Bağlantı kontrol ediliyor"
+    if comfy.get("comfyui") or providers.get("comfyui"):
+        provider = "ComfyUI bağlı"
+    elif comfy.get("ok") is False:
+        provider = "ComfyUI bağlantısı kurulamadı"
+    else:
+        provider = "Bağlantı kontrol ediliyor"
+    gpu = (
+        "GPU kullanılabilir"
+        if comfy.get("gpu") or (health.get("gpu") or {}).get("ok")
+        else CHECKING
     )
-    gpu = "GPU kullanılabilir" if (health.get("gpu") or {}).get("ok") else CHECKING
     return {"system": system, "gpu": gpu, "provider": provider}
 
 
@@ -612,7 +789,7 @@ def render_wizard_progress(active_step: int) -> str:
 
 
 def render_video_creator_intro() -> str:
-    return f'<section class="creator-intro"><h1>Yeni Video Oluştur</h1><p>Konunu ve karakterlerini seç, gerisini MinikFıstık Studio hazırlasın.</p>{render_wizard_progress(1)}</section>'
+    return f'<section class="creator-intro"><h1>Yeni Video Oluştur</h1><p>Konunu, karakterini ve başlangıç görselini seç. Gerisini MinikFıstık Studio hazırlasın.</p>{render_wizard_progress(1)}</section>'
 
 
 def render_mobile_nav() -> str:
@@ -633,7 +810,7 @@ def render_progress_page(progress: dict[str, Any]) -> str:
         for _, label in PIPELINE_STAGES
     )
     return f"""
-<section class="progress-page"><h1>Üretim Durumu</h1><p>Videonun hazırlanma adımlarını buradan takip edebilirsin.</p><div class="progress-summary"><article><span>Genel ilerleme</span><strong>{html.escape(str(progress.get("overall_progress", 0)))}%</strong></article><article><span>Şu anki adım</span><strong>{html.escape(str(progress.get("current_stage", CHECKING)))}</strong></article><article><span>Şu anki sahne</span><strong>{html.escape(str(progress.get("current_scene", CHECKING)))}</strong></article><article><span>Kalan süre</span><strong>{html.escape(str(progress.get("estimated_remaining_time", CHECKING)))}</strong></article><article><span>Tamamlanan sahneler</span><strong>{progress.get("completed_scenes", 0)}</strong></article><article><span>Başarısız sahneler</span><strong>{progress.get("failed_scenes", 0)}</strong></article><article><span>Sıradaki sahneler</span><strong>{progress.get("queued_scenes", 0)}</strong></article></div><ol class="pipeline-timeline">{stages}</ol></section>"""
+<section class="progress-page"><h1>Üretim Durumu</h1><p>Videonun hazırlanma adımlarını buradan takip edebilirsin.</p><div class="progress-summary"><article><span>Genel ilerleme</span><strong>{html.escape(str(progress.get("overall_progress", 0)))}%</strong></article><article><span>Şu anki işlem</span><strong>{html.escape(str(progress.get("current_stage", CHECKING)))}</strong></article><article><span>Şu anki sahne</span><strong>{html.escape(str(progress.get("current_scene", CHECKING)))}</strong></article><article><span>Tahmini kalan süre</span><strong>{html.escape(str(progress.get("estimated_remaining_time", CHECKING)))}</strong></article><article><span>Tamamlanan sahneler</span><strong>{progress.get("completed_scenes", 0)}</strong></article><article><span>Başarısız sahneler</span><strong>{progress.get("failed_scenes", 0)}</strong></article><article><span>Sıradaki sahneler</span><strong>{progress.get("queued_scenes", 0)}</strong></article><article><span>Üretim başlangıç zamanı</span><strong>{html.escape(str(progress.get("started_at", CHECKING)))}</strong></article><article><span>Oluşan video dosyası</span><strong>{html.escape(str(progress.get("output_path", CHECKING)))}</strong></article></div><ol class="pipeline-timeline">{stages}</ol></section>"""
 
 
 def render_empty_page(title: str, message: str) -> str:

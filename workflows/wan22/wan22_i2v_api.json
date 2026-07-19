@@ -1,0 +1,14 @@
+{
+  "97": {"class_type": "LoadImage", "inputs": {"image": ""}},
+  "108": {"class_type": "SaveVideo", "inputs": {"filename_prefix": "minikfistik"}},
+  "129:98": {"class_type": "WanImageToVideo", "inputs": {"width": 640, "height": 640, "length": 80, "start_image": ["97", 0]}},
+  "129:93": {"class_type": "CLIPTextEncode", "inputs": {"text": ""}},
+  "129:89": {"class_type": "CLIPTextEncode", "inputs": {"text": ""}},
+  "129:86": {"class_type": "RandomNoise", "inputs": {"noise_seed": 1}},
+  "129:161": {"class_type": "PrimitiveInt", "inputs": {"value": 5}},
+  "129:162": {"class_type": "PrimitiveInt", "inputs": {"value": 16}},
+  "129:163": {"class_type": "MathExpression", "inputs": {"expression": "duration * fps"}},
+  "129:131": {"class_type": "Boolean", "inputs": {"value": true}},
+  "129:128": {"class_type": "KSampler", "inputs": {"steps": 20}},
+  "129:118": {"class_type": "KSampler", "inputs": {"steps": 4}}
+}

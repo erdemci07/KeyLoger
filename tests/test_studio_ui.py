@@ -1,35 +1,42 @@
+from pathlib import Path
+
 from studio.production import ProductionController, ProductionMode
 from studio.ui import (
-    ANIMATION_OPTIONS,
-    DURATION_OPTIONS,
     EXPORT_OPTIONS,
     PAGE_ITEMS,
     PIPELINE_STAGES,
     STYLE_OPTIONS,
-    VOICE_OPTIONS,
     StudioUIV2,
     _json_object,
+    prepare_uploaded_image,
     render_progress_page,
     render_shell,
     render_video_creator_intro,
     studio_css,
 )
+from studio.workflow import WorkflowResult
+
+PNG = b"\x89PNG\r\n\x1a\n" + b"0" * 16
 
 
-def _args(**overrides):
+def make_image(tmp_path: Path, name: str = "start.png") -> Path:
+    path = tmp_path / name
+    path.write_bytes(PNG)
+    return path
+
+
+def _args(tmp_path: Path, **overrides):
     data = {
         "title": "Renkleri Öğreniyoruz",
         "topic": "Minik Fıstık çocuklara ana renkleri anlatır.",
-        "age_range": "4–6 yaş",
-        "duration": "Normal video — yaklaşık 1 dakika",
-        "language": "Türkçe",
+        "image_file": make_image(tmp_path),
         "characters": "Minik Fıstık",
         "environment": "Renkli bahçe",
-        "learning_goals": "Kırmızı, mavi ve sarı renkleri tanısın.",
         "style_preset": "Masal kitabı",
-        "voice_preset": "Sıcak anlatıcı",
-        "animation_preset": "Yumuşak hareketler",
+        "movement_description": "Minik Fıstık kameraya el sallasın.",
+        "duration": "Kısa test — yaklaşık 5 saniye",
         "export_profile": "YouTube yatay video",
+        "quality_preset": "Hızlı Test",
         "advanced_settings": '{"seed": 7}',
     }
     data.update(overrides)
@@ -40,12 +47,13 @@ def test_turkish_labels_are_present_in_default_creator():
     html = render_video_creator_intro()
     assert "Yeni Video Oluştur" in html
     assert (
-        "Konunu ve karakterlerini seç, gerisini MinikFıstık Studio hazırlasın." in html
+        "Konunu, karakterini ve başlangıç görselini seç. Gerisini MinikFıstık Studio hazırlasın."
+        in html
     )
     for step in [
         "Video Bilgileri",
         "Karakter ve Ortam",
-        "Ses ve Anlatım",
+        "Görsel ve Hareket",
         "Video Ayarları",
         "Kontrol ve Üretim",
     ]:
@@ -66,7 +74,7 @@ def test_pipeline_stage_cards_are_not_above_creation_form():
     assert "Dışa Aktarma" not in creator
 
 
-def test_progress_page_contains_turkish_pipeline_stages():
+def test_progress_page_contains_turkish_pipeline_stages_and_outputs():
     page = render_progress_page(
         {
             "overall_progress": 35,
@@ -76,9 +84,13 @@ def test_progress_page_contains_turkish_pipeline_stages():
             "completed_scenes": 1,
             "failed_scenes": 0,
             "queued_scenes": 3,
+            "started_at": "2026-01-01",
+            "output_path": "runtime/outputs/video.mp4",
         }
     )
     assert "Üretim Durumu" in page
+    assert "Üretim başlangıç zamanı" in page
+    assert "Oluşan video dosyası" in page
     for _, label in PIPELINE_STAGES:
         assert label in page
 
@@ -109,55 +121,65 @@ def test_beginner_facing_english_labels_removed_from_shell():
     assert all(label in shell for _, label in PAGE_ITEMS)
 
 
+def test_image_upload_validation_and_managed_copy(tmp_path):
+    source = make_image(tmp_path, "frame.webp")
+    copied = prepare_uploaded_image(source, tmp_path / "runtime" / "inputs")
+    assert copied.exists()
+    assert copied.suffix == ".webp"
+
+
+def test_invalid_or_missing_image_errors_are_turkish(tmp_path):
+    ui = StudioUIV2(controller=ProductionController(runtime_directory=tmp_path))
+    bad = tmp_path / "bad.txt"
+    bad.write_text("not image")
+    message = ui.validate_episode(*_args(tmp_path, image_file=bad))
+    assert "Başlangıç görseli PNG, JPG, JPEG veya WEBP olmalıdır." in message
+    assert "Başlangıç görseli zorunludur." in ui.validate_episode(
+        *_args(tmp_path, image_file=None)
+    )
+
+
 def test_beginner_option_labels_map_to_internal_contract_values(tmp_path):
     ui = StudioUIV2(controller=ProductionController(runtime_directory=tmp_path))
-    request = ui.build_episode_request(*_args())
+    request = ui.build_episode_request(*_args(tmp_path))
     assert request.language == "tr"
-    assert (
-        request.metadata["duration_minutes"]
-        == DURATION_OPTIONS["Normal video — yaklaşık 1 dakika"]
-    )
+    assert request.metadata["duration_seconds"] == 5
     assert request.metadata["style_preset"] == STYLE_OPTIONS["Masal kitabı"]
-    assert request.metadata["voice_preset"] == VOICE_OPTIONS["Sıcak anlatıcı"]
-    assert (
-        request.metadata["animation_preset"] == ANIMATION_OPTIONS["Yumuşak hareketler"]
-    )
     assert request.metadata["export_profile"] == EXPORT_OPTIONS["YouTube yatay video"]
-    assert request.metadata["advanced_settings"] == {"seed": 7}
+    assert request.metadata["seed"] == 7
+    assert Path(request.metadata["input_image_path"]).exists()
+    assert "Minik Fıstık" in request.metadata["positive_prompt"]
 
 
-def test_production_mode_still_calls_production_contract(tmp_path):
-    class RecordingController(ProductionController):
-        def __init__(self):
-            super().__init__(runtime_directory=tmp_path)
-            self.last_mode = None
+class FakeWorkflow:
+    def __init__(self, output_path: Path):
+        self.output_path = output_path
+        self.requests = []
 
-        def produce_episode(self, request, options=None):
-            self.last_mode = options.mode
-            return super().produce_episode(request, options)
+    def run(self, request):
+        self.requests.append(request)
+        self.output_path.write_bytes(b"real mp4")
+        return WorkflowResult(self.output_path, {"prompt_id": "p1"})
 
-    controller = RecordingController()
-    ui = StudioUIV2(controller=controller)
-    episode_id, output = ui.run_episode(
-        "production", *_args(duration="Kısa test — yaklaşık 5 saniye")
+
+def test_production_mode_calls_real_workflow_contract(tmp_path):
+    workflow = FakeWorkflow(tmp_path / "video.mp4")
+    ui = StudioUIV2(
+        controller=ProductionController(runtime_directory=tmp_path), workflow=workflow
     )
+    episode_id, output = ui.run_episode("production", *_args(tmp_path))
     assert episode_id
-    assert controller.last_mode == ProductionMode.PRODUCTION
-    assert (
-        "Videon hazır" in output
-        or "Üretim başlatıldı" in output
-        or "Video oluşturulamadı" in output
-    )
+    assert workflow.requests
+    assert workflow.requests[0].metadata["quality_preset"] == "Hızlı Test"
+    assert ui.current_options.mode == ProductionMode.PRODUCTION
+    assert "Videon hazır" in output
+    assert "Dosya yolu" in output
 
 
-def test_dry_run_and_mock_modes_remain_supported(tmp_path):
+def test_dry_run_and_mock_modes_remain_supported_without_comfyui(tmp_path):
     ui = StudioUIV2(controller=ProductionController(runtime_directory=tmp_path))
-    dry_id, dry_output = ui.run_episode(
-        "dry_run", *_args(title="Deneme", duration="Kısa test — yaklaşık 5 saniye")
-    )
-    mock_id, mock_output = ui.run_episode(
-        "mock", *_args(title="Simülasyon", duration="Kısa test — yaklaşık 5 saniye")
-    )
+    dry_id, dry_output = ui.run_episode("dry_run", *_args(tmp_path, title="Deneme"))
+    mock_id, mock_output = ui.run_episode("mock", *_args(tmp_path, title="Simülasyon"))
     assert dry_id
     assert mock_id
     assert "Video kimliği" in dry_output
@@ -176,7 +198,7 @@ def test_advanced_json_is_still_parsed_and_errors_are_turkish():
 
 def test_existing_controller_validation_and_draft_integration(tmp_path):
     ui = StudioUIV2(controller=ProductionController(runtime_directory=tmp_path))
-    assert "Kontrol tamam" in ui.validate_episode(*_args())
-    episode_id, message = ui.save_draft(*_args(title="Taslak Video"))
+    assert "Kontrol tamam" in ui.validate_episode(*_args(tmp_path))
+    episode_id, message = ui.save_draft(*_args(tmp_path, title="Taslak Video"))
     assert episode_id in ui.controller.list_episodes()
     assert "Taslak kaydedildi" in message

@@ -4,15 +4,15 @@ Studio UI v2 is a Turkish, mobile-first video creation interface for MinikFıst�
 
 ## Turkish beginner workflow
 
-The default page is **Video Oluştur** and the first visible content is **Yeni Video Oluştur** with the guidance text “Konunu ve karakterlerini seç, gerisini MinikFıstık Studio hazırlasın.” The creation flow is a five-step wizard:
+The default page is **Video Oluştur** and the first visible content is **Yeni Video Oluştur** with the guidance text “Konunu, karakterini ve başlangıç görselini seç. Gerisini MinikFıstık Studio hazırlasın.” The creation flow is a five-step wizard:
 
 1. **Video Bilgileri** — video title, topic, target age, and friendly duration preset.
 2. **Karakter ve Ortam** — characters, environment, and optional learning goal.
-3. **Ses ve Anlatım** — language and voice style.
-4. **Video Ayarları** — visual style, movement style, and output format.
+3. **Görsel ve Hareket** — starting image upload and movement description.
+4. **Video Ayarları** — duration, video format, and quality preset.
 5. **Kontrol ve Üretim** — validation, draft saving, dry run, simulation, or final production.
 
-The beginner choices are Turkish labels mapped internally to production-safe values. For example, “Masal kitabı” maps to `storybook`, “Sıcak anlatıcı” maps to `warm_narrator`, and “YouTube yatay video” maps to `youtube`.
+The beginner choices are Turkish labels mapped internally to production-safe values. For example, “Masal kitabı” maps to `storybook`, “YouTube yatay video” maps to `youtube`, and “Hızlı Test” maps to the Wan 2.2 4-step LoRA preset. The starting image is mandatory for the current Wan 2.2 image-to-video workflow.
 
 ## Mobile navigation
 
@@ -31,12 +31,14 @@ The bottom navigation and sticky production action respect mobile Safari safe ar
 Large pipeline stages are intentionally not shown above the video creation form. They appear on **Üretim Durumu**, which displays:
 
 - overall production percentage
-- current stage
+- current operation
 - current scene
 - estimated remaining time
 - completed scenes
 - failed scenes
 - queued scenes
+- production start time
+- generated video file
 
 The pipeline timeline uses Turkish stage names: Hafıza, Planlama, Hikâye, Yönetmenlik, Sahne Tasarımı, Prompt Hazırlama, Video, Ses, Animasyon, Birleştirme, and Dışa Aktarma. On mobile this appears as a compact vertical timeline.
 
@@ -85,3 +87,7 @@ Runtime production files are not deleted by either deployment script.
 The footer signature is displayed exactly as:
 
 **AI Production Engine • faruk07**
+
+## Wan 2.2 production integration
+
+When **Videoyu Oluştur** is used in production mode, Studio validates and copies the uploaded PNG/JPG/JPEG/WEBP starting image into `runtime/inputs/`, assembles a simple child-friendly prompt, submits `workflows/wan22/wan22_i2v_api.json` through the ComfyUI HTTP API, and copies the real MP4 result into `runtime/outputs/`. A production run is only reported as ready when the generated video file exists. Full node mapping and troubleshooting are documented in `docs/ComfyUIWan22Integration.md`.
