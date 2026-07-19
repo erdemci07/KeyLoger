@@ -40,7 +40,7 @@ Large pipeline stages are intentionally not shown above the video creation form.
 - production start time
 - generated video file
 
-The pipeline timeline uses Turkish stage names: Hafıza, Planlama, Hikâye, Yönetmenlik, Sahne Tasarımı, Prompt Hazırlama, Video, Ses, Animasyon, Birleştirme, and Dışa Aktarma. On mobile this appears as a compact vertical timeline.
+The pipeline timeline uses Turkish stage names: Hafıza, Planlama, Hikâye, Yönetmenlik, Sahne Tasarımı, İçerik Hazırlama, Video, Ses, Animasyon, Birleştirme, and Dışa Aktarma. On mobile this appears as a compact vertical timeline.
 
 ## Advanced settings
 

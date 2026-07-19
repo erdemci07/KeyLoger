@@ -93,6 +93,8 @@ def test_progress_page_contains_turkish_pipeline_stages_and_outputs():
     assert "Oluşan video dosyası" in page
     for _, label in PIPELINE_STAGES:
         assert label in page
+    assert "İçerik Hazırlama" in page
+    assert "Prompt Hazırlama" not in page
 
 
 def test_mobile_css_safe_areas_and_touch_inputs():
