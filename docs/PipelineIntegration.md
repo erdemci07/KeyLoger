@@ -48,3 +48,7 @@ python scripts/smoke_test_pipeline.py
 ```
 
 The script builds a two-scene educational episode in a temporary directory and exits non-zero if the pipeline does not complete.
+
+## Optional Animation Stage
+
+The stabilized pipeline can enable animation after audio generation. The order is Planner → Storyboard → Director → SceneComposer → Prompt → Video → Audio → Animation. When enabled, scene results keep the animated scene path as the video output and include the `SceneAnimationPackage` in scene metadata. The final MergeEngine/ProductionController stage is intentionally not implemented in this sprint.
