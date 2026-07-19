@@ -1,0 +1,1 @@
+"""MinikFistik Studio core package."""

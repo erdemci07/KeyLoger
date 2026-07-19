@@ -361,3 +361,12 @@ MigrationBackup/
 
 # Fody - auto-generated XML schema
 FodyWeavers.xsd
+# MinikFistik Studio runtime artifacts
+runtime/*
+!runtime/.gitkeep
+exports/
+cache/
+*.mp4
+*.mov
+*.mkv
+.pytest_cache/
