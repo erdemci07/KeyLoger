@@ -113,3 +113,11 @@ The Merge stage writes `episode.mp4`, `episode.wav`, `episode.srt`, `episode.vtt
 ## ProductionController orchestration
 
 The production package adds a UI-neutral `ProductionController` above the existing `StudioPipeline`. Engines remain independent of the controller; the controller coordinates lifecycle state, manifests, progress, retry/resume/pause/cancel, final validation, and health checks without importing Gradio or replacing working engines.
+
+## Studio UI v2
+
+Studio UI v2 is now a Turkish, mobile-first video creation interface. The default page is **Video Oluştur**, with a beginner-friendly five-step wizard that hides production complexity until the user opens **Üretim Durumu**. The UI still preserves the Gradio deployment model through `studio.ui.create_app()` and `python -m studio.ui`.
+
+The UI remains a thin adapter over `ProductionController`: validation, draft creation, dry runs, mock runs, production runs, manifests, health checks, and progress values all come from controller and engine contracts. Pipeline stages are rendered only on the production progress page, while raw JSON and technical diagnostics are restricted to **Geliştirici**.
+
+Mobile Safari support is built around a bottom navigation bar, safe-area-aware sticky actions, 16px inputs, 44px touch targets, and no desktop inspector on small screens. The persistent signature `AI Production Engine • faruk07` remains visible without overlapping controls.
